@@ -29,7 +29,7 @@
 .s-forma .fm-riga{
   --k:clamp(0, calc(var(--a2) * 2.4 - var(--i) * 1.1), 1);
   position:relative; display:block; width:max-content; max-width:100%;
-  clip-path:inset(calc((1 - var(--k)) * (100% + .3em)) -.2em -.25em -.2em);
+  clip-path:inset(calc((1 - var(--k)) * (100% + .36em) - .06em) -.2em -.25em -.2em);
 }
 .s-forma .fm-riga::after{
   content:""; position:absolute; left:-.1em; right:-.1em; height:2px; background:var(--anima);
@@ -88,7 +88,7 @@
 .s-forma .fm-mt-gigante span{
   position:relative; display:inline-block;
   color:color-mix(in srgb, #FFF6E2 calc(var(--hot) * 100%), var(--c));
-  clip-path:inset(calc(var(--cut) * (100% + .5em)) -.1em -.4em -.1em);
+  clip-path:inset(calc(var(--cut) * (100% + .56em) - .06em) -.1em -.4em -.1em);
   transform:translate3d(0, calc(var(--drop) * 1em), 0);
 }
 .s-forma .fm-mt-gigante span::after{

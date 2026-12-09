@@ -43,6 +43,7 @@
   -webkit-mask-image:linear-gradient(to top, #000 calc(var(--ii) * 150% - 50%), transparent calc(var(--ii) * 150%));
   mask-image:linear-gradient(to top, #000 calc(var(--ii) * 150% - 50%), transparent calc(var(--ii) * 150%));
   transform:translate3d(0, calc((1 - var(--ii)) * .18em), 0);
+  padding-top:.06em; margin-top:calc(18px - .06em);   /* la maschera non taglia la cima delle lettere tonde */
 }
 .s-fonte .fo-riga{
   max-width:30ch; margin-top:14px;
@@ -88,7 +89,7 @@
 @media (max-width:819px){
   .s-fonte{height:300vh}
   .s-fonte .fo-intro{top:auto; bottom:calc(6svh + env(safe-area-inset-bottom,0px)); right:var(--pad); max-width:none}
-  .s-fonte .fo-titolo{font-size:min(19vw,84px); margin-top:10px}
+  .s-fonte .fo-titolo{font-size:min(19vw,84px); margin-top:calc(10px - .06em)}
   .s-fonte .fo-riga{font-size:17px}
   .s-fonte .fo-intro .fo-riga:first-of-type{margin-top:16px}
   .s-fonte .fo-cap{font-size:11px; letter-spacing:.18em}
