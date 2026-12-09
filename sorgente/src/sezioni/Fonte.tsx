@@ -144,6 +144,20 @@ const FIN = [0, 0.585, 0.655, 0.725, 0.795]
 const D_FIN = 0.075
 const PRONTA = [0.585, ...FIN.slice(1).map(a => a + D_FIN)]      // da quando ogni pietra è tagliata e posata
 const DUR_TOCCO = 1500                                          // ms del salto di una pietra toccata
+/* Quanto sale e quanto scende la pietra grande (grezza e tagliata, a ogni giro, all'inclinazione della scena),
+   in unità della sua misura: serve sul telefono a tenerla staccata dalla didascalia. Calcolato una volta. */
+const [E_SU, E_GIU] = (() => {
+  let su = 0, giu = 0
+  const ct = Math.cos(0.42), st = Math.sin(0.42)
+  for (const m of [GEMME[0].grezza, GEMME[0].taglio]) for (let k = 0; k < 48; k++) {
+    const a = (k / 48) * 2 * PI, ca = Math.cos(a), sa = Math.sin(a)
+    for (let i = 0; i < m.n; i++) {
+      const x = m.v[i * 3], y = m.v[i * 3 + 1], z = m.v[i * 3 + 2], y2 = y * ct - (-x * sa + z * ca) * st
+      if (y2 > su) su = y2; if (-y2 > giu) giu = -y2
+    }
+  }
+  return [su, giu]
+})()
 
 // ---------------------------------------------------------------- caratteri
 const RAMPA_G = ' .,:;~=+x%#'          // grezza: opaca, granulosa
@@ -182,14 +196,19 @@ export default function Fonte() {
   const passo = useRef<(t: number) => void>(() => {})
   const cache = useRef(new Float32Array(7).fill(-9))
   const invito = useRef<HTMLParagraphElement>(null)
+  const intro = useRef<HTMLElement>(null)
+  const tocchiAttivi = useRef(false)
 
   useAvanza(ref, 'scena', (t, el) => {
     if (fermo) return
+    // la scena si sovrappone alla coda dell'Apertura: finché la pietra non è nel vassoio non prende i tocchi
+    const tocc = t > 0.5
+    if (tocc !== tocchiAttivi.current) { tocchiAttivi.current = tocc; if (scena.current) scena.current.style.pointerEvents = tocc ? '' : 'none' }
     const v = [
       dolce(tratto(t, 0, 0.075)),                                  // --ii titolo che emerge
       tratto(t, 0.03, 0.11),                                       // --il righe
       1 - tratto(t, 0.4, 0.47),                                    // --io uscita dell'apertura
-      tratto(t, 0.06, 0.11) * (1 - tratto(t, 0.47, 0.52)),         // --ca didascalia sotto la pietra
+      tratto(t, 0.07, 0.12) * (1 - tratto(t, 0.44, 0.49)),         // --ca didascalia sotto la pietra
       tratto(t, 0.52, 0.66),                                       // --vt testo del vassoio
       dolce(tratto(t, 0.46, 0.56)),                                // --vv velluto
       tratto(t, 0.88, 0.92),                                       // --tq invito a toccare (solo telefono)
@@ -224,6 +243,7 @@ export default function Fonte() {
     // pietre toccate: quando (ms) e quanto brillano adesso
     const tocchi = new Float64Array(5).fill(-1e9)
     let brilla = 0, rafT = 0, passoRiga = 0
+    let lung = 1, tDis = -1, vista = true                           // lunghezza della scena (px), ultimo t disegnato, sezione vicina allo schermo
 
     // buffer del solido corrente
     const RX = new Float32Array(160), RY = new Float32Array(160), RZ = new Float32Array(160), SX = new Float32Array(160), SY = new Float32Array(160)
@@ -237,11 +257,15 @@ export default function Fonte() {
       W = sc.clientWidth; H = sc.clientHeight
       if (!W || !H) return
       tel = W < 820 || tocco
-      dpr = Math.min(devicePixelRatio || 1, 1.5)
+      // telefono: tela a densità 1,25 e griglia un po' più rada (meno lavoro per fotogramma)
+      dpr = Math.min(devicePixelRatio || 1, W < 820 ? 1.25 : 1.5)
       c.width = Math.round(W * dpr); c.height = Math.round(H * dpr)
-      const f = tel ? 10.5 : lim(W / 170, 10, 12.5)
+      lung = Math.max(1, (ref.current?.offsetHeight ?? H) - H)
+      const f = W < 820 ? 11 : tel ? 10.5 : lim(W / 170, 10, 12.5)
       font = `500 ${f.toFixed(2)}px "JetBrains Mono",ui-monospace,monospace`
       g.font = font; cw = g.measureText('M').width || f * 0.6; ch = f * 1.18
+      // i glifi si preparano adesso (tinta invisibile, il disegno che segue cancella): il primo fotogramma visibile resta leggero
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 0.003; g.fillStyle = '#000'; g.fillText(RAMPA_G + RAMPA_T + SCARTO, 0, 10); g.globalAlpha = 1
       cols = Math.ceil(W / cw); rows = Math.ceil(H / ch)
       const n = cols * rows
       lumR = new Float32Array(n); lumC = new Float32Array(n); bordo = new Uint8Array(n); scarto = new Uint8Array(n); usata = new Uint8Array(rows)
@@ -251,9 +275,16 @@ export default function Fonte() {
       for (let k = 0; k < 3; k++) { RS[k] = new Array(rows).fill(''); RA[k] = new Int32Array(rows) }
 
       const pad = lim(W * 0.05, 20, 72), alto = 51
+      let capY = -1
       if (W < 820) {
-        // telefono: pietra grande più grande, vassoio a righe con pietre grandi abbastanza da leggerne le faccette
-        bS0 = Math.min(W * 0.255, (H - alto) * 0.13); bx = W / 2; by = alto + (H - alto) * 0.3; bS1 = bS0 * 1.2
+        // telefono: pietra grande più grande, vassoio a righe con pietre grandi abbastanza da leggerne le faccette.
+        // La didascalia sta ben sopra il titolo (che è in basso) e la pietra, anche grezza e ingrandita, le resta sopra:
+        // se lo schermo è basso la pietra si fa un po' più piccola invece di toccare le scritte.
+        const it = intro.current ? intro.current.offsetTop : alto + (H - alto) * 0.6
+        capY = it - 34 - 12
+        const su = alto + 14, giu = capY - 26
+        bS0 = Math.min(W * 0.255, (H - alto) * 0.13, (giu - su) / ((E_SU + E_GIU) * 1.2)); bS1 = bS0 * 1.2
+        bx = W / 2; by = Math.max(su + E_SU * bS1, Math.min(alto + (H - alto) * 0.3, giu - E_GIU * bS1))
         base = Math.min(44, W * 0.118)
         passoRiga = (H - alto) * 0.118
         for (let i = 0; i < 5; i++) { sx[i] = pad + base * 1.3; sy[i] = alto + (H - alto) * 0.39 + i * passoRiga; sS[i] = base * GEMME[i].misura }
@@ -269,10 +300,10 @@ export default function Fonte() {
       }
       // posti fissi del DOM: didascalia, nomi, velluto
       const cp = cap.current
-      if (cp) { cp.style.left = `${bx}px`; cp.style.top = `${by + bS0 * (tel ? 1.75 : 1.85)}px` }
+      if (cp) { cp.style.left = `${bx}px`; cp.style.top = `${capY >= 0 ? capY : by + bS0 * (tel ? 1.75 : 1.85)}px` }
       for (let i = 0; i < 5; i++) {
         const e = et.current[i]; if (!e) continue
-        if (W < 820) { const l = sx[i] + base * 1.6 + 12; e.style.left = `${l}px`; e.style.top = `${sy[i]}px`; e.style.maxWidth = `${W - l - pad * 0.5 - 14}px` }
+        if (W < 820) { const l = sx[i] + base * 1.6 + 20; e.style.left = `${l}px`; e.style.top = `${sy[i]}px`; e.style.maxWidth = `${W - l - pad * 0.5 - 14}px` }
         else if (tel) { e.style.left = `${sx[i] + 62}px`; e.style.top = `${sy[i]}px` }
         else { e.style.left = `${sx[i]}px`; e.style.top = `${sy[i] + base * 1.25 + 14}px` }
       }
@@ -284,6 +315,8 @@ export default function Fonte() {
       }
       const iv = invito.current
       if (iv) iv.style.top = `${sy[4] + passoRiga * 0.55 + 14}px`
+      // un disegno di prova a metà scena, subito ricoperto: prepara il codice della pietra prima del primo fotogramma visibile
+      if (!fermo) disegna(0.3)
       disegna(tt)
     }
 
@@ -373,6 +406,7 @@ export default function Fonte() {
 
     /** Una pietra: grezza che entra (e), scarto che cade e tagliata che compare (q: 0..1 taglio, oltre 1 lo scarto finisce di cadere). */
     const pietra = (gm: Gemma, gi: number, yaw: number, tilt: number, X: number, Y: number, S: number, e: number, q: number) => {
+      if (e <= 0) return                                             // ancora tutta al buio (la scena sta sopra la coda dell'Apertura)
       const p = lim(q), conGrezza = q < 1.45, grande = S > 60
       // 1. grezza
       let c0 = cols, c1 = -1, r0 = rows, r1 = -1
@@ -459,6 +493,7 @@ export default function Fonte() {
 
     const disegna = (t: number) => {
       if (!cols) return
+      tDis = t
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
       g.clearRect(0, 0, W, H)
       g.font = font; g.textBaseline = 'middle'; g.textAlign = 'left'
@@ -478,7 +513,7 @@ export default function Fonte() {
         const giro = dolce(tratto(t, 0.4, 0.58)), m = fermo ? 1 : dolce(tratto(t, 0.47, 0.585))
         const yaw = GEMME[0].giro - 1.2 * (1 - e) + 0.4 * tratto(t, 0.12, 0.44) + 1.9 * giro + 2.4 * Math.max(0, t - 0.585)
         const zoom = bS0 + (bS1 - bS0) * dolce(tratto(t, 0.22, 0.46))
-        const X = bx + (sx[0] - bx) * m, Y = by + (1 - e) * H * 0.14 + (sy[0] - by) * m
+        const X = bx + (sx[0] - bx) * m, Y = by + (1 - e) * H * (W < 820 ? 0.05 : 0.14) + (sy[0] - by) * m
         const S = zoom + (sS[0] - zoom) * m, tilt = 0.42 + 0.14 * m
         const u = salto(0, t)
         brilla = u > 0 ? Math.sin(Math.PI * u) : 0
@@ -525,14 +560,19 @@ export default function Fonte() {
       }
     }
 
-    passo.current = (t: number) => { tt = t; if (!rafT) disegna(t) }
+    // si ridisegna solo se lo scorrimento ha spostato la scena di almeno un pixel e mezzo (agli estremi sempre)
+    passo.current = (t: number) => {
+      tt = t
+      if (rafT || (Math.abs(t - tDis) * lung < 1.5 && t > 0 && t < 1)) return
+      disegna(t)
+    }
 
     // tocco su una pietra del vassoio: la riga intera è il bersaglio sul telefono, un cerchio largo altrove
     const anima = () => {
       rafT = 0
       disegna(tt)
       const ora = performance.now()
-      for (let i = 0; i < 5; i++) if (ora - tocchi[i] < DUR_TOCCO) { rafT = requestAnimationFrame(anima); break }
+      if (vista) for (let i = 0; i < 5; i++) if (ora - tocchi[i] < DUR_TOCCO) { rafT = requestAnimationFrame(anima); break }
       if (!rafT) disegna(tt)
     }
     const tocca = (e: MouseEvent) => {
@@ -554,10 +594,15 @@ export default function Fonte() {
     }
     sc.addEventListener('click', tocca)
 
+    // il ciclo del tocco si ferma fuori schermo
+    const io = new IntersectionObserver(([x]) => { vista = x.isIntersecting })
+    io.observe(sc)
+    // le misure dipendono anche dall'altezza del titolo (il suo carattere arriva dopo): lo si osserva
     const ro = new ResizeObserver(misura)
     ro.observe(sc)
+    if (intro.current) ro.observe(intro.current)
     document.fonts?.load('500 12px "JetBrains Mono"').then(() => { ultimo = []; misura() }, () => {})
-    return () => { ro.disconnect(); passo.current = () => {}; sc.removeEventListener('click', tocca); cancelAnimationFrame(rafT) }
+    return () => { ro.disconnect(); io.disconnect(); passo.current = () => {}; sc.removeEventListener('click', tocca); cancelAnimationFrame(rafT) }
   }, [])
 
   return (
@@ -570,7 +615,7 @@ export default function Fonte() {
           <p className="lead">Soprattutto diamanti fancy. Anche smeraldi e spinelli. Ogni taglio, ogni misura.</p>
         </div>
       )}
-      <div className="fo-scena" ref={scena}>
+      <div className="fo-scena" ref={scena} style={fermo ? undefined : { pointerEvents: 'none' }}>
         <div className="fo-velluto" ref={velluto} aria-hidden="true" />
         <canvas ref={tela} className="fo-tela" aria-hidden="true" />
         <p className="fo-cap" ref={cap} aria-hidden="true"><span ref={capT} /></p>
@@ -585,7 +630,7 @@ export default function Fonte() {
 
         {!fermo && (
           <>
-            <header className="fo-intro">
+            <header className="fo-intro" ref={intro}>
               <p className="eyebrow">Le pietre</p>
               <h2 id="fonte-titolo" className="h-display fo-titolo">Alla fonte.</h2>
               <p className="lead fo-riga" style={{ '--i': 0 } as CSSProperties}>Il King le trova dove nascono.</p>

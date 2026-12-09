@@ -97,7 +97,7 @@
 .s-tagli .tg-indice span{font:500 11px/1 var(--mono); letter-spacing:.16em; font-variant-numeric:tabular-nums}
 .s-tagli .tg-m-g{fill:none; stroke:currentColor; stroke-width:1.1px; vector-effect:non-scaling-stroke}
 .s-tagli .tg-m-f{fill:none; stroke:currentColor; stroke-width:.7px; vector-effect:non-scaling-stroke; opacity:.55}
-.s-tagli .tg-indice button:hover{color:var(--ink2)}
+@media (hover:hover){ .s-tagli .tg-indice button:hover{color:var(--ink2)} }
 .s-tagli .tg-indice li.is-on button{color:var(--anima)}
 .s-tagli .tg-indice li.is-on svg{filter:drop-shadow(0 0 6px rgba(255,210,63,.55))}
 .s-tagli .tg-indice li.is-on .tg-m-f{opacity:.9}
@@ -125,6 +125,8 @@
 /* telefono: indice in alto, pietra, numero e riga sotto la pietra, nome in fondo */
 @media (max-width:819px){
   .s-tagli{height:360vh}
+  /* sul telefono i testi stanno sotto la pietra, sul fondo nero: niente ombre sfumate da ridipingere */
+  .s-tagli .tg-intro,.s-tagli .tg-taglio,.s-tagli .tg-fine{text-shadow:none}
   .s-tagli .tg-intro{left:var(--pad); right:var(--pad); top:auto; bottom:calc(5svh + env(safe-area-inset-bottom,0px)); max-width:none}
   .s-tagli .tg-intro .h2{font-size:clamp(34px,10vw,52px); margin-top:10px}
   .s-tagli .tg-intro .lead{font-size:16px; margin-top:10px}

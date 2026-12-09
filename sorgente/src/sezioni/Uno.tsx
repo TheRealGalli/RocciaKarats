@@ -32,9 +32,11 @@ const TRATTO_COSTR = [3, 5], PIENO: number[] = []
 const FESSURA_W = [7, 3, 1.2], FESSURA_A = [0.07, 0.22, 0.85]
 const AMAX = 1.78                                     // apertura massima del coperchio (radianti, poco più di 100°)
 
-/** Dove sta la riga: u = 0..3 è la parola al centro; sotto 0 entra da destra, sopra 3 esce a sinistra. */
+/** Dove sta la riga: u = 0..3 è la parola al centro; sotto 0 entra da destra, sopra 3 esce a sinistra.
+    Sul telefono la prima parola entra un poco dopo: la frase d'apertura, nella stessa fascia, se ne va prima che arrivi. */
+let ENTRA = 0.01, INTRO0 = 0.07, INTRO1 = 0.13
 function posizione(t: number) {
-  if (t < 0.14) return -1.15 * (1 - tratto(t, 0.01, 0.14))
+  if (t < 0.14) return -1.15 * (1 - tratto(t, ENTRA, 0.14))
   if (t < 0.7) return (t - 0.14) / 0.56 * 3   // lineare: la riga segue il dito, senza soste né scatti
   return 3 + 1.3 * tratto(t, 0.7, 0.8)
 }
@@ -192,6 +194,11 @@ export default function Uno() {
     let ox0 = 0, oy0 = 0, tw = 0, thh = 0, scala0 = 100
     let fd = 1, fCol = 0, fRig = 0, fW = 10, fH = 14, fFont = '', fRnd = new Float32Array(0)
     let s1: string[] = [], s2: string[] = [], s3: string[] = []
+    // fondo: righe preparate una volta, ridisegnato solo quando cambia davvero (la polvere ferma non costa nulla)
+    let fA: string[] = [], fB: string[] = [], fR1: string[] = [], fR2: string[] = [], fX1 = new Int16Array(0), fX2 = new Int16Array(0)
+    let fondoChiave = NaN, fontMesso = '', fFontMesso = ''
+    let zonaTesto = 0, sfuma: CanvasGradient | null = null        // nello zoom lo scrigno si spegne sotto le scritte in alto
+    const IDX = new Int16Array(NR), LUN = new Float32Array(3), GIRO_F = new Int16Array(4)
     const larghe = new Float32Array(4), pos = new Float32Array(4), centri = new Float32Array(4)
     let tt = fermo ? 1 : 0, ultimo = -9, ultimoConto = -1, invX = -1, invY = -1
     const cache = new Float32Array(32).fill(-9)
@@ -201,6 +208,7 @@ export default function Uno() {
       Ws = sc.clientWidth; Hs = sc.clientHeight
       if (!Ws || !Hs) return
       telefono = Ws < 820 || tocco
+      if (Ws < 820) { ENTRA = 0.04; INTRO0 = 0.025; INTRO1 = 0.065 } else { ENTRA = 0.01; INTRO0 = 0.07; INTRO1 = 0.13 }
       dpr = Math.min(devicePixelRatio || 1, 1.25)
       // la tela copre solo la zona dell'astuccio (coperchio aperto compreso)
       const Hv = fermo ? Math.min(Hs, innerHeight) : Hs              // meno movimento: la scena è alta quanto il testo, lo scrigno no
@@ -208,7 +216,7 @@ export default function Uno() {
       // la tela copre tutta la scena: nello zoom lo scrigno esce dai bordi
       tw = Ws; ox0 = 0; oy0 = 0; thh = Hs
       c.style.left = ox0 + 'px'; c.style.top = oy0 + 'px'; c.style.width = tw + 'px'; c.style.height = thh + 'px'
-      c.width = Math.round(tw * dpr); c.height = Math.round(thh * dpr)
+      c.width = Math.round(tw * dpr); c.height = Math.round(thh * dpr); fontMesso = ''
       const max = telefono ? 5200 : 14000
       let f = Math.max(telefono ? 8 : 8, Math.sqrt((tw * thh) / (0.6 * 1.12 * max)))
       for (let g = 0; g < 40; g++) {
@@ -221,11 +229,14 @@ export default function Uno() {
       cw = tw / col; ch = thh / righe
       off.width = col; off.height = righe
       s1 = new Array(col).fill(' '); s2 = new Array(col).fill(' '); s3 = new Array(col).fill(' ')
-      let x = 0
-      for (let i = 0; i < 4; i++) { larghe[i] = voci[i].offsetWidth; pos[i] = x; centri[i] = x + larghe[i] / 2; x += larghe[i] }
+      let x = 0, hv = 0
+      for (let i = 0; i < 4; i++) { larghe[i] = voci[i].offsetWidth; pos[i] = x; centri[i] = x + larghe[i] / 2; x += larghe[i]; hv = Math.max(hv, voci[i].offsetHeight) }
+      zonaTesto = rg.offsetTop + hv
+      sfuma = cx.createLinearGradient(0, zonaTesto + 4, 0, zonaTesto + 24)
+      sfuma.addColorStop(0, 'rgba(0,0,0,1)'); sfuma.addColorStop(1, 'rgba(0,0,0,0)')
       // fondo ASCII: tutta la scena, al massimo ~6000 celle, densità ≤ 1.25
-      fd = Math.min(devicePixelRatio || 1, 1.25)
-      fc.width = Math.round(Ws * fd); fc.height = Math.round(Hs * fd)
+      fd = Math.min(devicePixelRatio || 1, telefono ? 1 : 1.25)          // il fondo è tenue: sul telefono basta densità 1
+      fc.width = Math.round(Ws * fd); fc.height = Math.round(Hs * fd); fFontMesso = ''
       const ff = Math.max(10, Math.sqrt(Ws * Hs / (0.75 * 6000)))
       fCol = Math.max(1, Math.floor(Ws / (ff * 0.6))); fRig = Math.max(1, Math.floor(Hs / (ff * 1.25)))
       fW = Ws / fCol; fH = Hs / fRig
@@ -233,6 +244,8 @@ export default function Uno() {
       const fm = fx.measureText('M').width || ff * 0.6
       fFont = `400 ${(ff * fW / fm).toFixed(2)}px "JetBrains Mono",ui-monospace,monospace`
       fRnd = new Float32Array(fCol * fRig)
+      fA = new Array(fCol).fill(' '); fB = new Array(fCol).fill(' '); fR1 = new Array(fRig).fill(''); fR2 = new Array(fRig).fill('')
+      fX1 = new Int16Array(fRig); fX2 = new Int16Array(fRig); fondoChiave = NaN
       for (let i = 0; i < fRnd.length; i++) { const v = Math.sin(i * 12.9898 + 78.233) * 43758.5453; fRnd[i] = v - Math.floor(v) }
       cache.fill(-9); ultimoConto = -1; ultimo = -9
       passo.current(tt)
@@ -260,7 +273,7 @@ export default function Uno() {
       }
       const n = Math.round(lim(u, 0, 3))
       if (n !== ultimoConto) { ultimoConto = n; nConta.textContent = CONTA[n] }
-      const io = 1 - tratto(t, 0.07, 0.13), to = 1 - tratto(t, 0.73, 0.79)
+      const io = 1 - tratto(t, INTRO0, INTRO1), to = 1 - tratto(t, 0.73, 0.79)
       if (scrivi(9, io)) { intro.current!.style.opacity = io.toFixed(3); intro.current!.style.transform = `translate3d(0,${((1 - io) * -24).toFixed(1)}px,0)` }
       if (scrivi(10, to)) { rg.style.opacity = to.toFixed(3); testa.current!.style.opacity = to.toFixed(3); rg.style.visibility = to > 0.001 ? '' : 'hidden' }
       for (let k = 0; k < 5; k++) {
@@ -268,7 +281,11 @@ export default function Uno() {
         if (scrivi(11 + k, kk)) parole[k].style.transform = `translate3d(0,${((1 - kk) * 105).toFixed(1)}%,0)`
       }
       const fb = tratto(t, 0.87, 0.92)
-      if (scrivi(16, fb)) { invito.current!.style.opacity = fb.toFixed(3); invito.current!.style.transform = `translate3d(0,${((1 - fb) * 16).toFixed(1)}px,0)` }
+      if (scrivi(16, fb)) {
+        const iv = invito.current!.style
+        iv.opacity = fb.toFixed(3); iv.transform = `translate3d(0,${((1 - fb) * 16).toFixed(1)}px,0)`
+        iv.pointerEvents = fb > 0.3 ? '' : 'none'                    // invisibile non si tocca (resta raggiungibile da tastiera)
+      }
     }
 
     // --- la tela
@@ -315,7 +332,6 @@ export default function Uno() {
     // (trova), linee di costruzione e quote attorno allo scrigno (disegna), un'onda dallo scrigno che si chiude (consegna).
     const POLVERE = '.·:', FASCIO = ':;|!', ONDA = '~-=°'
     const fondo = (t: number, u: number, bx0: number, by0: number, bx1: number, by1: number, ax0: number, ay0: number, ax1: number, ay1: number) => {
-      fx.setTransform(fd, 0, 0, fd, 0, 0); fx.clearRect(0, 0, Ws, Hs)
       if (!fCol) return
       const fine = fermo ? 1 : tratto(t, 0.8, 0.9)
       const wT = fermo ? 0 : 1 - tratto(Math.abs(u - 1), 0.4, 0.85), wD = fermo ? 0 : S[COSTR]
@@ -327,11 +343,16 @@ export default function Uno() {
       const rT = Math.round(ay0 / fH) - 1, rB = Math.round(ay1 / fH) + 1, cL = Math.round(ax0 / fW) - 2, cR = Math.round(ax1 / fW) + 2
       const spanD = pD * 8
       const dens = 0.035 + 0.025 * fine
-      fx.font = fFont; fx.textBaseline = 'top'
-      let r1 = '', r2 = ''
-      const righe1: string[] = [], righe2: string[] = []
+      // senza fascio, quote né onda resta solo la polvere: dipende dalla sola densità, si ridisegna quando cambia
+      const vivo = wT > 0.01 || (wD > 0.01 && pD > 0) || (onda > 0.001 && aO > 0.02)
+      const chiave = vivo ? NaN : Math.round(dens * 2e4)
+      if (chiave === fondoChiave) return
+      fondoChiave = chiave
+      fx.setTransform(fd, 0, 0, fd, 0, 0); fx.clearRect(0, 0, Ws, Hs)
+      if (fFontMesso !== fFont) { fx.font = fFont; fFontMesso = fFont }      // assegnare il font ricalcola gli stili: solo se cambia
+      fx.textBaseline = 'top'
       for (let r = 0; r < fRig; r++) {
-        r1 = ''; r2 = ''
+        let m1 = -1, n1 = -1, m2 = -1, n2 = -1
         const y = (r + 0.5) * fH
         for (let c = 0; c < fCol; c++) {
           const v = fRnd[r * fCol + c], x = (c + 0.5) * fW
@@ -352,14 +373,22 @@ export default function Uno() {
             if (Math.abs(dd) < fW * 1.2 && v < 0.75) b = ONDA[Math.floor(v * 13) % 4]
             else if (dd < 0 && dd > -fW * 6 && v < 0.2 * aO) a = ONDA[Math.floor(v * 17) % 4]
           }
-          r1 += b !== ' ' ? ' ' : a; r2 += b
+          const a1 = b !== ' ' ? ' ' : a
+          fA[c] = a1; fB[c] = b
+          if (a1 !== ' ') { if (m1 < 0) m1 = c; n1 = c }
+          if (b !== ' ') { if (m2 < 0) m2 = c; n2 = c }
         }
-        righe1.push(r1); righe2.push(r2)
+        // ogni riga tagliata ai suoi bordi occupati (i caratteri hanno avanzamento fW: stessa posizione)
+        let z = ''
+        if (m1 >= 0) for (let c = m1; c <= n1; c++) z += fA[c]
+        fR1[r] = z; fX1[r] = m1; z = ''
+        if (m2 >= 0) for (let c = m2; c <= n2; c++) z += fB[c]
+        fR2[r] = z; fX2[r] = m2
       }
       fx.fillStyle = LUCE; fx.globalAlpha = 0.13
-      for (let r = 0; r < fRig; r++) if (righe1[r].trim()) fx.fillText(righe1[r], 0, r * fH)
+      for (let r = 0; r < fRig; r++) if (fR1[r]) fx.fillText(fR1[r], fX1[r] * fW, r * fH)
       fx.fillStyle = ORO; fx.globalAlpha = 0.3 * Math.max(wT, aO * (onda > 0 ? 1 : 0))
-      if (fx.globalAlpha > 0.005) for (let r = 0; r < fRig; r++) if (righe2[r].trim()) fx.fillText(righe2[r], 0, r * fH)
+      if (fx.globalAlpha > 0.005) for (let r = 0; r < fRig; r++) if (fR2[r]) fx.fillText(fR2[r], fX2[r] * fW, r * fH)
       fx.globalAlpha = 1
     }
 
@@ -432,7 +461,8 @@ export default function Uno() {
       const scala = scala0 * (piccolo ? 1 + 0.22 * sp : 1 - 0.06 * sp)
       const sx = Ws / 2 - ox0, sy = (fermo ? Hs - Math.min(Math.max(300, innerHeight * 0.48), 520) * 0.5     // meno movimento: al centro del margine basso
         : Hs * (0.7 + (piccolo ? 0.025 : telefono ? 0.05 : 0.03) * sp)) - oy0
-      proietta(0, NV, Math.cos(yaw), Math.sin(yaw), Math.cos(p), Math.sin(p), sx, sy, scala)
+      camC = Math.cos(yaw); camS = Math.sin(yaw); camP = Math.cos(p); camQ = Math.sin(p); camX = sx; camY = sy; camK = scala
+      proietta(0, NV, camC, camS, camP, camQ, sx, sy, scala)
       // zoom: si ingrandisce attorno al centro dell'anello, che va verso il centro basso dello schermo
       let Z = 1
       if (zoom > 0.001) {
@@ -450,8 +480,19 @@ export default function Uno() {
       }
 
       // ===== riempimento in caratteri, sulla tela di servizio (una cella = un pixel)
+      // si lavora solo nel riquadro che lo scrigno occupa davvero (astuccio, coperchio, cuscino, pietra e il suo alone):
+      // fuori non si riempie nulla, quindi niente da pulire, leggere o comporre
+      let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9
+      for (let i = IB; i < IS + 25; i++) { const x = X[i], y = Y[i]; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y }
+      const aloneR = scalaV * 0.75 + 2                                // l'alone non supera mai questo raggio (vedi luceI sotto)
+      { const ax = (X[IS] + X[IS + 8]) / 2, ay = (Y[IS] + Y[IS + 8]) / 2
+        bx0 = Math.min(bx0, ax - aloneR, X[ILP] - aloneR); bx1 = Math.max(bx1, ax + aloneR, X[ILP] + aloneR)
+        by0 = Math.min(by0, ay - aloneR, Y[ILP] - aloneR); by1 = Math.max(by1, ay + aloneR, Y[ILP] + aloneR) }
+      const q0 = Math.max(0, Math.floor(bx0 / cw) - 1), q1 = Math.min(col, Math.ceil(bx1 / cw) + 1)
+      const r0 = Math.max(0, Math.floor(by0 / ch) - 1), r1 = Math.min(righe, Math.ceil(by1 / ch) + 1)
+      const qW = q1 - q0, rH = r1 - r0
       ox.setTransform(1, 0, 0, 1, 0, 0); ox.globalCompositeOperation = 'source-over'
-      ox.fillStyle = '#000'; ox.fillRect(0, 0, col, righe)
+      ox.fillStyle = '#000'; if (qW > 0 && rH > 0) ox.fillRect(q0, r0, qW, rH)
       ox.setTransform(1 / cw, 0, 0, 1 / ch, 0, 0)
       fiocoG = fioco
       const dietro = ang > 1.15
@@ -459,16 +500,18 @@ export default function Uno() {
         for (let i = 0; i < L_FACCE.length; i++) faccia(L_FACCE[i], IL, i === L_FODERA ? 0.1 + 0.2 * aperto : i === 8 ? 0.1 : 0.07, i === L_FODERA ? 0.1 : 0.3)
       }
       if (dietro) coperchioPieno()
-      for (const q of B_DENTRO) faccia(q, IB, 0.05 + 0.1 * aperto, 0.1)
+      // a coperchio chiuso l'interno è tutto coperto dalle pareti e dal coperchio: non si riempie (stesso risultato)
+      const dentro = ang > 0.001
+      if (dentro) for (const q of B_DENTRO) faccia(q, IB, 0.05 + 0.1 * aperto, 0.1)
       // cuscino, dal fondo verso chi guarda
-      for (let j = 0; j < NZC - 1; j++) for (let i = 0; i < NXC - 1; i++) {
+      if (dentro) for (let j = 0; j < NZC - 1; j++) for (let i = 0; i < NXC - 1; i++) {
         const a = IC + i * NZC + j, b = a + 1, d = a + NZC + 1, e = a + NZC
         grigio(0.1 + 0.46 * lambert(a, b, d))
         ox.beginPath(); ox.moveTo(X[a], Y[a]); ox.lineTo(X[b], Y[b]); ox.lineTo(X[d], Y[d]); ox.lineTo(X[e], Y[e]); ox.closePath(); ox.fill()
       }
       // luce dentro: prima il punto sul cuscino, poi la pietra
       const luceI = (S[PUNTO] * 0.7 + pietra * 0.9) * vedo
-      if (luceI > 0.01) {
+      if (luceI > 0.01 && dentro) {
         const lp = pietra > 0.05 ? IS + 24 : ILP, Rg = scalaV * (0.25 + 0.5 * pietra) / (1 + 0.6 * zoom)
         const lxp = pietra > 0.05 ? (X[IS] + X[IS + 8]) / 2 : X[lp], lyp = pietra > 0.05 ? (Y[IS] + Y[IS + 8]) / 2 : Y[lp]
         ox.globalCompositeOperation = 'lighter'; ox.globalAlpha = lim(luceI)
@@ -499,13 +542,17 @@ export default function Uno() {
       }
 
       // dai pixel ai caratteri: tre strati, una fillText per riga e per colore
-      const dati = ox.getImageData(0, 0, col, righe).data
       cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, tw, thh)
-      cx.font = font; cx.textBaseline = 'top'; cx.textAlign = 'left'
-      for (let r = 0; r < righe; r++) {
+      if (fontMesso !== font) { cx.font = font; fontMesso = font }
+      cx.textBaseline = 'top'; cx.textAlign = 'left'
+      const dati = qW > 0 && rH > 0 ? ox.getImageData(q0, r0, qW, rH).data : null
+      // nello zoom pieno le righe sopra le scritte verrebbero cancellate subito dopo (vedi sotto): non si scrivono
+      const rSu = !fermo && zoom >= 0.25 ? Math.min(r1, Math.max(r0, Math.floor((zonaTesto + 4) / ch) - 1)) : r0
+      if (dati) for (let r = rSu; r < r1; r++) {
         let a1 = -1, b1 = -1, a2 = -1, b2 = -1, a3 = -1, b3 = -1
-        for (let q = 0; q < col; q++) {
-          const l = dati[(r * col + q) * 4] / 255
+        const rb = (r - r0) * qW - q0
+        for (let q = q0; q < q1; q++) {
+          const l = dati[(rb + q) * 4] / 255
           s1[q] = ' '; s2[q] = ' '; s3[q] = ' '
           if (l < 0.04) continue
           const car = RAMPA[1 + Math.min(RAMPA.length - 2, Math.floor(l * (RAMPA.length - 1)))]
@@ -514,9 +561,10 @@ export default function Uno() {
           else { s1[q] = car; if (a1 < 0) a1 = q; b1 = q }
         }
         const y = r * ch
-        if (a1 >= 0) { cx.fillStyle = ORO; cx.globalAlpha = 0.24; cx.fillText(s1.slice(a1, b1 + 1).join(''), a1 * cw, y) }
-        if (a2 >= 0) { cx.fillStyle = ORO; cx.globalAlpha = 0.42; cx.fillText(s2.slice(a2, b2 + 1).join(''), a2 * cw, y) }
-        if (a3 >= 0) { cx.fillStyle = LUCE; cx.globalAlpha = 0.85; cx.fillText(s3.slice(a3, b3 + 1).join(''), a3 * cw, y) }
+        let z = ''
+        if (a1 >= 0) { for (let q = a1; q <= b1; q++) z += s1[q]; cx.fillStyle = ORO; cx.globalAlpha = 0.24; cx.fillText(z, a1 * cw, y); z = '' }
+        if (a2 >= 0) { for (let q = a2; q <= b2; q++) z += s2[q]; cx.fillStyle = ORO; cx.globalAlpha = 0.42; cx.fillText(z, a2 * cw, y); z = '' }
+        if (a3 >= 0) { for (let q = a3; q <= b3; q++) z += s3[q]; cx.fillStyle = LUCE; cx.globalAlpha = 0.85; cx.fillText(z, a3 * cw, y) }
       }
 
       // ===== spigoli a linee sottili
@@ -559,18 +607,19 @@ export default function Uno() {
           const n = KS + Math.round(anello * (NR / 2 - KS)), wz = 1 + 0.7 * zoom
           cx.lineJoin = 'round'; cx.lineCap = 'round'
           for (let vv = 0; vv < 2; vv++) {
-            const verso = vv ? -1 : 1, idx: number[] = []
-            for (let k = KS - 3; k <= n; k++) { const i = ((verso * k) % NR + NR) % NR; if (WY[IR + i] < 0.3) break; idx.push(i) }
-            if (idx.length < 2) continue
+            const verso = vv ? -1 : 1, idx = IDX
+            let ni = 0
+            for (let k = KS - 3; k <= n; k++) { const i = ((verso * k) % NR + NR) % NR; if (WY[IR + i] < 0.3) break; idx[ni++] = i }
+            if (ni < 2) continue
             cx.beginPath(); cx.moveTo(X[IR + idx[0]], Y[IR + idx[0]])
-            for (const i of idx) cx.lineTo(X[IR + i], Y[IR + i])
-            for (let m = idx.length - 1; m >= 0; m--) cx.lineTo(X[IR + NR + idx[m]], Y[IR + NR + idx[m]])
+            for (let m = 0; m < ni; m++) cx.lineTo(X[IR + idx[m]], Y[IR + idx[m]])
+            for (let m = ni - 1; m >= 0; m--) cx.lineTo(X[IR + NR + idx[m]], Y[IR + NR + idx[m]])
             cx.closePath(); cx.globalAlpha = 0.2 * pz; cx.fillStyle = ORO; cx.fill()
             cx.beginPath()
-            for (let h = 0; h < 2; h++) { const o = IR + h * NR; cx.moveTo(X[o + idx[0]], Y[o + idx[0]]); for (const i of idx) cx.lineTo(X[o + i], Y[o + i]) }
+            for (let h = 0; h < 2; h++) { const o = IR + h * NR; cx.moveTo(X[o + idx[0]], Y[o + idx[0]]); for (let m = 0; m < ni; m++) cx.lineTo(X[o + idx[m]], Y[o + idx[m]]) }
             cx.globalAlpha = 0.95 * pz; cx.strokeStyle = ORO; cx.lineWidth = 1.3 * wz; cx.stroke()
             // dove il gambo si sdoppia: una finestra a goccia, chiusa
-            if (idx.length > KW - KS + 3) {
+            if (ni > KW - KS + 3) {
               const o = IW + vv * NW
               cx.beginPath(); cx.moveTo(X[o], Y[o]); for (let i = 1; i < NW; i++) cx.lineTo(X[o + i], Y[o + i]); cx.closePath()
               cx.globalAlpha = 0.9 * pz; cx.fillStyle = '#060504'; cx.fill(); cx.lineWidth = 0.9 * wz; cx.stroke()
@@ -689,10 +738,12 @@ export default function Uno() {
       // allo scatto un lampo corre lungo la fessura, da un capo all'altro dei lati in vista
       const corsa = S[CORSA]
       if (corsa > 0 && corsa < 1) {
-        const giro = area(B_FUORI[1], IB) < 0 ? [IB + 7, IB + 4, IB + 5, IB + 6] : [IB + 6, IB + 7, IB + 4, IB + 5]
-        const vis = [area(B_FUORI[3], IB) < 0 || area(B_FUORI[2], IB) < 0, true, true]
-        let tot = 0; const lun: number[] = []
-        for (let i = 0; i < 3; i++) { const l = vis[i] ? Math.hypot(X[giro[i + 1]] - X[giro[i]], Y[giro[i + 1]] - Y[giro[i]]) : 0; lun.push(l); tot += l }
+        const giro = GIRO_F, lun = LUN
+        if (area(B_FUORI[1], IB) < 0) { giro[0] = IB + 7; giro[1] = IB + 4; giro[2] = IB + 5; giro[3] = IB + 6 }
+        else { giro[0] = IB + 6; giro[1] = IB + 7; giro[2] = IB + 4; giro[3] = IB + 5 }
+        const vis0 = area(B_FUORI[3], IB) < 0 || area(B_FUORI[2], IB) < 0
+        let tot = 0
+        for (let i = 0; i < 3; i++) { const l = i > 0 || vis0 ? Math.hypot(X[giro[i + 1]] - X[giro[i]], Y[giro[i + 1]] - Y[giro[i]]) : 0; lun[i] = l; tot += l }
         let d = corsa * tot, px = X[giro[0]], py = Y[giro[0]]
         cx.globalCompositeOperation = 'lighter'; cx.beginPath()
         for (let i = 0; i < 3 && d > 0; i++) {
@@ -719,6 +770,12 @@ export default function Uno() {
         cx.strokeStyle = LUCE; cx.lineWidth = 1.6; cx.stroke()
         cx.globalCompositeOperation = 'source-over'
       }
+      // nello zoom lo scrigno esce dai bordi: sopra le scritte in alto (parola, frase, testata) si spegne
+      if (zoom > 0.001 && sfuma && !fermo) {
+        cx.globalCompositeOperation = 'destination-out'; cx.globalAlpha = Math.min(1, zoom * 4); cx.fillStyle = sfuma
+        cx.fillRect(0, 0, tw, zonaTesto + 24); cx.globalCompositeOperation = 'source-over'
+      }
+      if (piccolo && scrivi(17, zoom)) invitoTocca.current!.style.opacity = (0.85 * (1 - Math.min(1, zoom * 4))).toFixed(3)   // «Tocca» non resta sul disegno ingrandito
       cx.globalAlpha = 1
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9
       for (let i = 0; i < 16; i++) { x0 = Math.min(x0, X[IB + i]); x1 = Math.max(x1, X[IB + i]); y0 = Math.min(y0, Y[IB + i]); y1 = Math.max(y1, Y[IB + i]) }
@@ -727,6 +784,19 @@ export default function Uno() {
       fondo(t, u, x0 + ox0, y0 + oy0, x1 + ox0, y1 + oy0, a0 + ox0, b0 + oy0, a1 + ox0, b1 + oy0)
     }
 
+    // l'ultima camera usata (senza zoom): serve a sapere fin dove sale il coperchio aperto a mano
+    let camC = 1, camS = 0, camP = 1, camQ = 0, camX = 0, camY = 0, camK = 100
+    const altoCoperchio = (a: number) => {
+      const ca = Math.cos(a), sa = Math.sin(a)
+      let m = 1e9
+      for (let i = 0; i < 16; i++) {
+        const dy = COPERCHIO[i * 3 + 1] - 0.46, dz = COPERCHIO[i * 3 + 2] + 0.72, x = COPERCHIO[i * 3]
+        const y = 0.46 + dy * ca + dz * sa - 0.36, z = -0.72 - dy * sa + dz * ca
+        const z1 = -x * camS + z * camC, y2 = y * camP - z1 * camQ, z2 = y * camQ + z1 * camP
+        m = Math.min(m, camY - camK * y2 * 7 / (7 - z2))
+      }
+      return m + oy0
+    }
     // --- tocco sullo scrigno (solo telefono): una piccola animazione, poi il ciclo si ferma
     let peso = 0, manoAng = 0, lampoMano = 0, tTap = 0, giroA = 0, aDa = 0, aA = 0, aT = 0, lT = 0, rT = 0, rilascio = false
     const vai = (ora: number) => {
@@ -747,7 +817,18 @@ export default function Uno() {
       if (x < x0 - 16 || x > x1 + 16 || y < y0 - 16 || y > y1 + 16) return
       ref.current!.classList.add('s-uno--toccato')
       const ora = S[ANG]
-      aDa = ora; aA = ora > 0.6 ? 0 : AMAX; aT = performance.now(); manoAng = ora; peso = 1; rilascio = false; lT = 0; lampoMano = 0; tTap = tt
+      aA = ora > 0.6 ? 0 : AMAX
+      if (aA && S[ZOOM] < 0.001) {
+        // aperto a mano, il coperchio non sale sulle scritte visibili sopra (la riga, o la frase finale e il tasto)
+        let tetto = -1e9
+        if (cache[10] > 0.001) tetto = zonaTesto + 8
+        if (cache[11] > 0.001) {
+          // il tasto sta sotto la frase: si tiene conto del suo posto anche prima che compaia (può comparire scorrendo)
+          tetto = Math.max(tetto, invito.current!.getBoundingClientRect().bottom - R.top + 10)
+        }
+        while (aA > 0.4 && altoCoperchio(aA) < tetto) aA -= 0.04
+      }
+      aDa = ora; aT = performance.now(); manoAng = ora; peso = 1; rilascio = false; lT = 0; lampoMano = 0; tTap = tt
       avvia()
     }
     sc.addEventListener('click', tocca)

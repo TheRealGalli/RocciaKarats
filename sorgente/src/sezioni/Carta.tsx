@@ -67,6 +67,7 @@ const PIETRA = brillante()
 // ---------------------------------------------------------------- testi
 const INCISO = 'GIA ·· ···· ····'
 const CIFRE = '0123456789'
+const FONT_I = '500 20px "JetBrains Mono",ui-monospace,monospace'     // l'incisione: misura fissa, scalata
 const GLIFI = '#%&@$*+=<>/\\01:-_|'
 const VOCI = ['Colore', 'Origine del colore · naturale', 'Peso · in carati', 'Purezza', 'Rapporto · inciso sulla pietra']
 const LUCE = (() => { const l = [-0.45, 0.8, 0.55], n = Math.hypot(...l); return l.map(v => v / n) })()
@@ -140,6 +141,7 @@ export default function Carta() {
     let tt = fermo ? 1 : 0, ultimo: string[] = []
     let lx = 0, ly = 0                                                   // estremo della scheda per il filo di collegamento
     let rifT0 = -1e9, rafR = 0                                           // incisione rifatta al tocco
+    let lung = 1, tDis = -1, vista = true                                // lunghezza della scena (px), ultimo t disegnato, sezione vicina allo schermo
     const DUR_RIF = 2600
     let cx0 = 0, cx1 = 0, cy0 = 0, cy1 = 0                               // dove sta la cintura sullo schermo (per il tocco)
     const PX = new Float32Array(PIETRA.n), PY = new Float32Array(PIETRA.n), PZ = new Float32Array(PIETRA.n)
@@ -201,8 +203,9 @@ export default function Carta() {
       if (!W || !H) return
       tel = W < 820 || tocco
       telR.current = W < 820
-      dpr = Math.min(devicePixelRatio || 1, 1.5)
+      dpr = Math.min(devicePixelRatio || 1, W < 820 ? 1.25 : 1.5)         // telefono: tela più leggera
       c.width = Math.round(W * dpr); c.height = Math.round(H * dpr)
+      lung = Math.max(1, (ref.current?.offsetHeight ?? H) - H)
       f = tel ? 10 : 11
       font = `500 ${f}px "JetBrains Mono",ui-monospace,monospace`
       g.font = font; cw = g.measureText('M').width || f * 0.6; ch = f * 1.25
@@ -244,6 +247,7 @@ export default function Carta() {
     // ---------------------------------------------------------------- un fotogramma
     const disegna = (t: number) => {
       if (!cols) return
+      tDis = t
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
       g.clearRect(0, 0, W, H)
 
@@ -335,9 +339,9 @@ export default function Carta() {
       const qL = rifa ? tratto(rif, 0.1, 0.82) : fermo ? 1 : tratto(t, T.incide[0], T.incide[1]), testa = qL * (INCISO.length + 3.4)
       const legame = fermo ? 0 : tratto(t, T.legame[0], T.legame[1]) * (1 - tratto(t, T.legameVia[0], T.legameVia[1]))
       if (qL > 0) {
-        const fs = pI / avanzo
-        g.font = `500 ${fs.toFixed(2)}px "JetBrains Mono",ui-monospace,monospace`
-        g.textBaseline = 'middle'; g.textAlign = 'left'
+        // un carattere fisso, ingrandito con la trasformazione: una misura nuova a ogni fotogramma costerebbe un font nuovo
+        const kf = pI / avanzo / 20
+        g.font = FONT_I; g.textBaseline = 'middle'; g.textAlign = 'left'
         let caldo = '', freddo = '', aC = -1, aF = -1
         const giro = Math.floor(qL * 140)
         for (let i = 0; i < INCISO.length; i++) {
@@ -348,8 +352,10 @@ export default function Carta() {
           if (eta < 1.4 && qL < 1) { if (aC < 0) aC = i; caldo += SP[i - aC - caldo.length] + ch2 }
           else { if (aF < 0) aF = i; freddo += SP[i - aF - freddo.length] + ch2 }
         }
-        if (freddo) { g.fillStyle = ORO; g.globalAlpha = 0.78 + 0.22 * legame; g.fillText(freddo, x0I + aF * pI, eY) }
-        if (caldo) { g.fillStyle = '#FFFFFF'; g.globalAlpha = 1; g.fillText(caldo, x0I + aC * pI, eY) }
+        g.setTransform(dpr * kf, 0, 0, dpr * kf, 0, 0)
+        if (freddo) { g.fillStyle = ORO; g.globalAlpha = 0.78 + 0.22 * legame; g.fillText(freddo, (x0I + aF * pI) / kf, eY / kf) }
+        if (caldo) { g.fillStyle = '#FFFFFF'; g.globalAlpha = 1; g.fillText(caldo, (x0I + aC * pI) / kf, eY / kf) }
+        g.setTransform(dpr, 0, 0, dpr, 0, 0)
         if (legame > 0.01) { const R = pI * INCISO.length * 0.7; g.globalAlpha = legame * 0.35; g.drawImage(bagliore, eX - R, eY - R * 0.35, R * 2, R * 0.7) }
       }
 
@@ -420,12 +426,17 @@ export default function Carta() {
       }
     }
 
-    passo.current = (t: number) => { tt = t; if (!rafR) disegna(t) }
+    // si ridisegna solo se lo scorrimento ha spostato la scena di almeno un pixel e mezzo (agli estremi sempre)
+    passo.current = (t: number) => {
+      tt = t
+      if (rafR || (Math.abs(t - tDis) * lung < 1.5 && t > 0 && t < 1)) return
+      disegna(t)
+    }
 
     const anima = () => {
       rafR = 0
       disegna(tt)
-      if (performance.now() - rifT0 < DUR_RIF) rafR = requestAnimationFrame(anima)
+      if (vista && performance.now() - rifT0 < DUR_RIF) rafR = requestAnimationFrame(anima)
       else disegna(tt)
     }
     const tocca = (e: MouseEvent) => {
@@ -440,10 +451,12 @@ export default function Carta() {
     }
     sc.addEventListener('click', tocca)
 
+    const io = new IntersectionObserver(([x]) => { vista = x.isIntersecting })   // il ciclo del tocco si ferma fuori schermo
+    io.observe(sc)
     const ro = new ResizeObserver(misura)
     ro.observe(sc)
     document.fonts?.load('500 12px "JetBrains Mono"').then(() => { ultimo = []; misura() }, () => {})
-    return () => { ro.disconnect(); passo.current = () => {}; sc.removeEventListener('click', tocca); cancelAnimationFrame(rafR) }
+    return () => { ro.disconnect(); io.disconnect(); passo.current = () => {}; sc.removeEventListener('click', tocca); cancelAnimationFrame(rafR) }
   }, [])
 
   const scheda = (

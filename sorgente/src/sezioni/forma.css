@@ -112,7 +112,8 @@
   transition:color .25s var(--ease), border-color .25s var(--ease), background-color .25s var(--ease);
 }
 .s-forma .fm-mt-scegli button i{display:block; width:10px; height:10px; rotate:45deg; background:var(--c); box-shadow:0 0 0 1px rgba(0,0,0,.5)}
-.s-forma .fm-mt-scegli button:hover{color:var(--ink); border-color:color-mix(in srgb, var(--c) 60%, var(--line2))}
+/* solo con un puntatore vero: sul telefono l'hover resterebbe attaccato al tasto toccato e sembrerebbe scelto */
+@media (hover:hover){ .s-forma .fm-mt-scegli button:hover{color:var(--ink); border-color:color-mix(in srgb, var(--c) 60%, var(--line2))} }
 .s-forma .fm-mt-scegli button[aria-pressed="true"]{color:var(--bg); background:var(--c); border-color:var(--c)}
 .s-forma .fm-mt-scegli button[aria-pressed="true"] i{background:var(--bg)}
 
@@ -121,9 +122,11 @@
 
 /* telefono: ciondolo sopra, testi sotto in una colonna; barra orizzontale in alto; tasti due per riga in fondo */
 @media (max-width:819px){
-  .s-forma{height:520vh}
+  .s-forma{height:520vh; --fm-y:61svh}
+  /* schermi corti (390×664): il ciondolo un poco più piccolo e i testi più su, così la riga del metallo non tocca i tasti */
+  .s-forma.fm-corto{--fm-y:57svh}
   .s-forma .fm-scena{touch-action:pan-y}
-  .s-forma .fm-t{left:var(--pad); right:var(--pad); top:61svh; max-width:none}
+  .s-forma .fm-t{left:var(--pad); right:var(--pad); top:var(--fm-y); max-width:none}
   .s-forma .fm-grande{font-size:min(13vw,64px)}
   .s-forma .fm-uno .fm-grande{margin-top:10px; white-space:normal}
   .s-forma .fm-medio{font-size:min(10vw,48px)}
@@ -138,10 +141,11 @@
   .s-forma .fm-pieno{background:repeating-linear-gradient(to right, var(--anima) 0 1px, transparent 1px 6px); transform:scaleX(var(--st)); transform-origin:0 50%}
   .s-forma .fm-segno{left:calc(var(--st) * 100%); right:auto; bottom:auto; top:-5px; width:2px; height:19px}
 
-  .s-forma .fm-mt-testa{left:var(--pad); right:var(--pad); top:61svh; max-width:none}
+  .s-forma .fm-mt-testa{left:var(--pad); right:var(--pad); top:var(--fm-y); max-width:none}
   .s-forma .fm-mt-testa .eyebrow,.s-forma .fm-mt-sotto{display:none}
+  .s-forma .fm-mt-testa{transform:translate3d(0, calc((1 - var(--mv)) * 10px), 0)}   /* entra corta: non scende sul nome del metallo */
   .s-forma .fm-mt-titolo{margin:0; font-size:30px}
-  .s-forma .fm-mt-nome{top:calc(61svh + 44px)}
+  .s-forma .fm-mt-nome{top:calc(var(--fm-y) + 44px)}
   .s-forma .fm-mt-gigante{font-size:min(15vw,60px)}
   .s-forma .fm-mt-riga{font-size:16px; margin-top:10px}
   .s-forma .fm-mt-scegli{right:var(--pad); display:grid; grid-template-columns:1fr 1fr; gap:8px; bottom:calc(3svh + env(safe-area-inset-bottom,0px))}
@@ -151,7 +155,7 @@
     font:500 11px/1 var(--mono); letter-spacing:.24em; text-transform:uppercase; color:var(--ink2)}
   .s-forma .fm-invito i{font-style:normal; color:var(--anima); margin:0 .9em}
   .s-forma .fm-invito--gira{opacity:var(--gv)}
-  .s-forma .fm-invito--metallo{bottom:auto; top:calc(61svh - 24px); opacity:calc(var(--mv) * .9)}
+  .s-forma .fm-invito--metallo{bottom:auto; top:calc(var(--fm-y) - 24px); opacity:calc(var(--mv) * .9)}
   .s-forma.fm-usato-gira .fm-invito--gira,.s-forma.fm-usato-metallo .fm-invito--metallo{display:none}
 }
 

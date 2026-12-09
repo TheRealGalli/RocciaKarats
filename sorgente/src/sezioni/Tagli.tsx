@@ -184,12 +184,17 @@ function fase(t: number, n: number, F: Fase) {
 // dove un taglio sta fermo; l'ultimo al bordo della finestra (oltre, il suo nome comincerebbe a uscire)
 const tPer = (i: number, n: number) => T0 + Math.min(i + 0.2, n - 1) / (n - 1) * (T1 - T0)
 
-const rgb = (c: number[], a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`
+const GRIGIO = [207, 198, 188], CHIARO = [255, 250, 236]
+const D_ASSE = [18, 5, 3, 5], D_NASCOSTA = [4, 4], D_PUNTI = [3, 6], D_PIENA: number[] = []
+/** mostra o toglie dal disegno un livello di testo (scrive solo quando cambia) */
+const mostra = (el: HTMLElement | null, si: boolean) => { if (el && (el.style.display === 'none') === si) el.style.display = si ? '' : 'none' }
+const rgb = (c: readonly number[], a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`
 
 export default function Tagli() {
   const ref = useRef<HTMLElement>(null)
   const scena = useRef<HTMLDivElement>(null), tela = useRef<HTMLCanvasElement>(null), indice = useRef<HTMLOListElement>(null)
   const blocchi = useRef<(HTMLDivElement | null)[]>([])
+  const introRef = useRef<HTMLElement>(null), fineRef = useRef<HTMLDivElement>(null)
   const passo = useRef<(t: number) => void>(() => {})
   const [ord] = useState(() => (innerWidth < 820 || tocco ? SEI : TAGLI.map((_, i) => i)))
   const n = ord.length
@@ -206,16 +211,17 @@ export default function Tagli() {
       const o = i < n - 1 ? 1 - tratto(p, i + 0.5, i + 0.63) : 1 - tratto(t, 0.865, 0.89)
       if (Math.abs(e - S.e[i]) > 0.002 || (e !== S.e[i] && (e === 0 || e === 1))) { S.e[i] = e; b.style.setProperty('--e', e.toFixed(3)) }
       if (Math.abs(o - S.o[i]) > 0.002 || (o !== S.o[i] && (o === 0 || o === 1))) { S.o[i] = o; b.style.setProperty('--o', o.toFixed(3)) }
-      const vis = e > 0 && o > 0 ? 'visible' : 'hidden'
-      if (b.style.visibility !== vis) b.style.visibility = vis
+      // fuori scena: display none, così il browser non ricalcola gli stili delle sue lettere a ogni fotogramma
+      mostra(b, e > 0 && o > 0)
     }
     const scrivi = (k: 'io' | 'ix' | 'ci', nome: string, v: number) => {
       if (Math.abs(v - S[k]) > 0.002 || (v !== S[k] && (v === 0 || v === 1))) { S[k] = v; el.style.setProperty(nome, v.toFixed(3)) }
     }
-    scrivi('io', '--io', 1 - tratto(t, 0.065, 0.1))
-    scrivi('ix', '--ix', tratto(t, 0.07, 0.11) * (1 - tratto(t, 0.87, 0.9)))
-    scrivi('ci', '--ci', tratto(t, 0.9, 0.97))
-    const att = t > 0.87 ? -1 : Math.min(n - 1, Math.round(p))
+    const io = 1 - tratto(t, 0.055, 0.085),          // l'apertura è sparita quando entra il primo taglio
+       ix = tratto(t, 0.07, 0.11) * (1 - tratto(t, 0.87, 0.9)), ci = tratto(t, 0.9, 0.97)
+    scrivi('io', '--io', io); scrivi('ix', '--ix', ix); scrivi('ci', '--ci', ci)
+    mostra(introRef.current, io > 0); mostra(indice.current, ix > 0); mostra(fineRef.current, ci > 0)
+    const att = t > 0.87 ? -1 : Math.min(n - 1, Math.floor(p + 0.4))   // cambia quando cambiano pietra e nome, non a metà sosta
     if (att !== S.attivo && indice.current) {
       const li = indice.current.children
       if (S.attivo >= 0) li[S.attivo]?.classList.remove('is-on')
@@ -231,12 +237,14 @@ export default function Tagli() {
     const GI = new Float32Array(M * 2), RG = [new Float32Array(M * 2), new Float32Array(M * 2), new Float32Array(M * 2)]
     const PX = new Float32Array(M), PY = new Float32Array(M), QX = new Float32Array(M), QY = new Float32Array(M)
     const RAD = new Float32Array(NB).fill(1), NRM = new Float32Array(NB)
-    const col = [0, 0, 0]
+    const col = [0, 0, 0], tinta = [0, 0, 0]
     let Ws = 0, Hs = 0, dpr = 1, R = 100, ox = 0, oy = 0, tel = false
     let font = '', cw = 6, ch = 10, righe = 0, colonne = 0, gx = 0, gy = 0
     let CXs = new Float32Array(0), CYs = new Float32Array(0)
+    // per ogni cella, una volta sola: angolo e raggio sul piano della cintura (prima passata, senza la quota)
+    let TH0 = new Float32Array(0), R0 = new Float32Array(0)
     let sa: string[] = [], sb: string[] = []
-    let tt = fermo ? tPer(0, n) : 0
+    let tt = fermo ? tPer(0, n) : 0, ultimo = -9, fontMesso = ''
     let yawC = 1, yawS = 0
     const cI = Math.cos(INCL), sI = Math.sin(INCL)
     const F: Fase = { a: 0, m: 0, d: 1, k: 0, dm: 0 }
@@ -245,9 +253,15 @@ export default function Tagli() {
       Ws = sc.clientWidth; Hs = sc.clientHeight
       if (!Ws || !Hs) return
       tel = Ws < 820
-      dpr = Math.min(devicePixelRatio || 1, 1.5)
-      c.width = Math.round(Ws * dpr); c.height = Math.round(Hs * dpr)
-      if (tel) { R = Math.min(Ws * 0.4, Hs * 0.215); ox = Ws / 2; oy = Hs * (fermo ? 0.5 : 0.38) }
+      dpr = Math.min(devicePixelRatio || 1, tel ? 1.25 : 1.5)          // telefono: tela meno densa, stesso disegno
+      c.width = Math.round(Ws * dpr); c.height = Math.round(Hs * dpr); fontMesso = ''
+      if (tel && !fermo) {
+        // la pietra sta tra l'invito «Scorri di lato» (fino a 51+70+11 px) e il numero del taglio sotto di lei:
+        // sugli schermi corti scende e si stringe appena, quanto basta a non toccare le scritte
+        const su = 51 + 70 + 18, giu = Hs * 0.95 - Math.min(Ws * 0.28, 128) - 78 - 40
+        R = Math.min(Ws * 0.4, Hs * 0.215, (giu - su) / 1.9); ox = Ws / 2
+        oy = Math.max(Hs * 0.38, su + 0.95 * R); if (oy + 0.95 * R > giu) oy = giu - 0.95 * R
+      } else if (tel) { R = Math.min(Ws * 0.4, Hs * 0.215); ox = Ws / 2; oy = Hs * 0.5 }
       else { R = Math.min(Hs * 0.325, Ws * 0.215); ox = Ws / 2; oy = 51 + (Hs - 51) * (fermo ? 0.47 : 0.4) }
       const bw = 2.16 * R, bh = 2.16 * R
       let f = Math.max(tel ? 10 : 8.5, Math.sqrt((bw * bh) / (0.6 * 1.15 * (tel ? 3000 : MAX_CELLE))))
@@ -262,7 +276,14 @@ export default function Tagli() {
       CXs = new Float32Array(colonne); CYs = new Float32Array(righe)
       for (let q = 0; q < colonne; q++) CXs[q] = (gx + (q + 0.5) * cw - ox) / R
       for (let r = 0; r < righe; r++) CYs[r] = (gy + (r + 0.5) * ch - oy) / R
+      TH0 = new Float32Array(colonne * righe); R0 = new Float32Array(colonne * righe)
+      for (let r = 0; r < righe; r++) for (let q = 0; q < colonne; q++) {
+        const X = CXs[q], y1 = CYs[r] / cI
+        let th = Math.atan2(X, -y1); if (th < 0) th += TAU
+        TH0[r * colonne + q] = th; R0[r * colonne + q] = Math.hypot(X, y1)
+      }
       sa = new Array(colonne).fill(' '); sb = new Array(colonne).fill(' ')
+      ultimo = -9
       disegna(tt)
     }
 
@@ -306,22 +327,25 @@ export default function Tagli() {
       // ---- riempimento in caratteri: ogni cella si riporta sul piano della pietra e prende la luce della sua faccetta
       const fill = (1 - 0.72 * F.dm) * lim((F.d - 0.3) / 0.7)
       if (fill > 0.01) {
-        cx.font = font; cx.textBaseline = 'middle'; cx.textAlign = 'left'
+        // il font si assegna solo quando cambia: ogni assegnazione obbliga il browser a ricalcolare gli stili della pagina
+        if (fontMesso !== font) { cx.font = font; fontMesso = font }
+        cx.textBaseline = 'middle'; cx.textAlign = 'left'
         const fino = Math.floor(lim((F.d - 0.3) / 0.6) * righe)
-        const base = rgb(col, 0.46 * fill), alto = rgb([255, 250, 236], 0.92 * fill)
+        const base = rgb(col, 0.46 * fill), alto = rgb(CHIARO, 0.92 * fill)
         const L = RAMPA.length - 2
         for (let r = 0; r < fino; r++) {
           const Ys = CYs[r]
           let a0 = -1, a1 = -1, b0 = -1, b1 = -1
+          const rb = r * colonne
           for (let q = 0; q < colonne; q++) {
             sa[q] = ' '; sb[q] = ' '
             const X = CXs[q]
-            let y1 = Ys / cI, xx = X * yawC + y1 * yawS, yy = -X * yawS + y1 * yawC
-            let th = Math.atan2(xx, -yy); if (th < 0) th += TAU
+            // prima passata: la rotazione (yaw) sposta solo l'angolo, il raggio resta quello calcolato in misura
+            let th = TH0[rb + q] - yaw; if (th < 0) th += TAU; else if (th >= TAU) th -= TAU
             let bin = ((th / DB) | 0) % NB
-            let s = Math.hypot(xx, yy) / RAD[bin]
+            let s = R0[rb + q] / RAD[bin]
             if (s >= 1.02) continue
-            y1 = (Ys + zOf(s) * sI) / cI; xx = X * yawC + y1 * yawS; yy = -X * yawS + y1 * yawC
+            const y1 = (Ys + zOf(s) * sI) / cI, xx = X * yawC + y1 * yawS, yy = -X * yawS + y1 * yawC
             th = Math.atan2(xx, -yy); if (th < 0) th += TAU
             bin = ((th / DB) | 0) % NB
             const Rg = RAD[bin]; s = Math.hypot(xx, yy) / Rg
@@ -357,18 +381,18 @@ export default function Tagli() {
             if (v > 0.7) { sb[q] = ch2; if (b0 < 0) b0 = q; b1 = q } else { sa[q] = ch2; if (a0 < 0) a0 = q; a1 = q }
           }
           const yr = gy + (r + 0.5) * ch
-          if (a0 >= 0) { cx.fillStyle = base; cx.fillText(sa.slice(a0, a1 + 1).join(''), gx + a0 * cw, yr) }
-          if (b0 >= 0) { cx.fillStyle = alto; cx.fillText(sb.slice(b0, b1 + 1).join(''), gx + b0 * cw, yr) }
+          if (a0 >= 0) { let z = ''; for (let q = a0; q <= a1; q++) z += sa[q]; cx.fillStyle = base; cx.fillText(z, gx + a0 * cw, yr) }
+          if (b0 >= 0) { let z = ''; for (let q = b0; q <= b1; q++) z += sb[q]; cx.fillStyle = alto; cx.fillText(z, gx + b0 * cw, yr) }
         }
       }
 
       // ---- disegno tecnico
       const linee = F.d >= 1 ? 1 : tratto(F.d, 0.55, 1)
-      const tinta = [col[0] + (255 - col[0]) * 0.55, col[1] + (255 - col[1]) * 0.55, col[2] + (255 - col[2]) * 0.55]
+      tinta[0] = col[0] + (255 - col[0]) * 0.55; tinta[1] = col[1] + (255 - col[1]) * 0.55; tinta[2] = col[2] + (255 - col[2]) * 0.55
       cx.lineJoin = 'round'; cx.lineCap = 'round'
 
       // assi di mezzeria (tratto e punto), fermi
-      cx.setLineDash([18, 5, 3, 5]); cx.lineWidth = 1; cx.strokeStyle = rgb([207, 198, 188], 0.16 * linee)
+      cx.setLineDash(D_ASSE); cx.lineWidth = 1; cx.strokeStyle = rgb(GRIGIO, 0.16 * linee)
       cx.beginPath()
       cx.moveTo(ox - R * 1.32, oy); cx.lineTo(ox + R * 1.32, oy)
       cx.moveTo(ox, oy - R * 1.3); cx.lineTo(ox, oy + R * 1.2)
@@ -378,7 +402,7 @@ export default function Tagli() {
       const cul = (y: number) => (y < 0 ? -keel : keel)
 
       // padiglione: linee nascoste, tratteggiate
-      cx.setLineDash([4, 4]); cx.lineWidth = 1
+      cx.setLineDash(D_NASCOSTA); cx.lineWidth = 1
       if (wb > 0.01) {
         cx.strokeStyle = rgb(tinta, 0.3 * wb * linee); cx.beginPath()
         for (let q = 0; q < 8; q++) {
@@ -386,7 +410,7 @@ export default function Tagli() {
           pr(gxp, gyp, 0); cx.moveTo(_x, _y); pr(0, cy0, ZC); cx.lineTo(_x, _y)
           // mezze faccette inferiori: dal punto di mezzo della cintura ai due principali vicini
           const h = kd(2 * q + 1), hx = GI[h * 2], hy = GI[h * 2 + 1]
-          for (const nb of [2 * q, 2 * q + 2]) {
+          for (let nb = 2 * q; nb <= 2 * q + 2; nb += 2) {
             const w = kd(nb), wx = GI[w * 2], wy = GI[w * 2 + 1], cyy = cul(wy)
             pr(hx, hy, 0); cx.moveTo(_x, _y)
             pr(wx + (0 - wx) * 0.7, wy + (cyy - wy) * 0.7, ZC * 0.7); cx.lineTo(_x, _y)
@@ -400,7 +424,7 @@ export default function Tagli() {
         pr(0, -keel, ZC); cx.moveTo(_x, _y); pr(0, keel, ZC); cx.lineTo(_x, _y)
         cx.stroke()
       }
-      cx.setLineDash([])
+      cx.setLineDash(D_PIENA)
 
       // cintura: bordo alto e bordo basso (lo spessore)
       for (let i = 0; i < M; i++) { pr(GI[i * 2], GI[i * 2 + 1], 0); PX[i] = _x; PY[i] = _y; pr(GI[i * 2], GI[i * 2 + 1], -0.04); QX[i] = _x; QY[i] = _y }
@@ -447,9 +471,9 @@ export default function Tagli() {
       // chiusura: la forma nuova con i suoi punti di controllo, come in un programma di disegno
       if (F.dm > 0.01) {
         const a = F.dm
-        cx.setLineDash([3, 6]); cx.strokeStyle = rgb([255, 210, 63], 0.3 * a); cx.lineWidth = 1
-        cx.beginPath(); cx.ellipse(ox, oy, R * 1.14, R * 1.14 * cI, 0, 0, TAU); cx.stroke(); cx.setLineDash([])
-        cx.strokeStyle = rgb([255, 210, 63], 0.85 * a); cx.fillStyle = '#060505'
+        cx.setLineDash(D_PUNTI); cx.strokeStyle = rgb(GIALLO, 0.3 * a); cx.lineWidth = 1
+        cx.beginPath(); cx.ellipse(ox, oy, R * 1.14, R * 1.14 * cI, 0, 0, TAU); cx.stroke(); cx.setLineDash(D_PIENA)
+        cx.strokeStyle = rgb(GIALLO, 0.85 * a); cx.fillStyle = '#060505'
         for (let j = 0; j < NK; j++) {
           const i = kd(j), p0 = kd(j) - 1 < 0 ? M - 1 : i - 1, p1 = (i + 1) % M
           let tx = PX[p1] - PX[p0], ty = PY[p1] - PY[p0]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l
@@ -463,7 +487,12 @@ export default function Tagli() {
       }
     }
 
-    passo.current = (t: number) => { tt = t; disegna(t) }
+    // si ridisegna solo se lo scorrimento è cambiato di più di una soglia minima (meno di un pixel di dito)
+    passo.current = (t: number) => {
+      tt = t
+      if (Math.abs(t - ultimo) < 0.0006 && t > 0 && t < 1) return
+      ultimo = t; disegna(t)
+    }
     const ro = new ResizeObserver(misura)
     ro.observe(sc)
     document.fonts?.load('500 12px "JetBrains Mono"').then(misura, () => {})
@@ -548,11 +577,11 @@ export default function Tagli() {
 
         {!fermo && (
           <>
-            <header className="tg-intro">{intro}</header>
+            <header className="tg-intro" ref={introRef}>{intro}</header>
             {ord.map((ti, i) => {
               const T = TAGLI[ti]
               return (
-                <div key={ti} className={`tg-taglio tg-v${ti}`} ref={el => { blocchi.current[i] = el }} style={{ visibility: 'hidden' }}>
+                <div key={ti} className={`tg-taglio tg-v${ti}`} ref={el => { blocchi.current[i] = el }} style={{ display: 'none' }}>
                   <p className="tg-num"><b>{String(i + 1).padStart(2, '0')}</b><span>/ {tot}</span></p>
                   <p className="tg-riga">{T.riga}</p>
                   <h3 className="tg-nome" aria-label={T.nome}><span aria-hidden="true">{nome(T.nome)}</span></h3>
@@ -560,7 +589,7 @@ export default function Tagli() {
               )
             })}
 
-            <ol className="tg-indice" ref={indice} aria-label="Indice dei tagli">
+            <ol className="tg-indice" ref={indice} aria-label="Indice dei tagli" style={{ display: 'none' }}>
               {ord.map((ti, i) => (
                 <li key={ti}>
                   <button type="button" onClick={() => vai(i)} aria-label={TAGLI[ti].nome} title={TAGLI[ti].nome}>
@@ -576,7 +605,7 @@ export default function Tagli() {
 
             <p className="tg-dito" aria-hidden="true">‹ Scorri di lato ›</p>
 
-            <div className="tg-fine">
+            <div className="tg-fine" ref={fineRef} style={{ display: 'none' }}>
               <p className="tg-fine-a">Se un taglio non esiste,</p>
               <p className="tg-fine-b">si disegna.</p>
               <p className="tg-fine-c">Modelli di ogni taglio, anche i più nuovi. Oppure uno che prima non c’era.</p>

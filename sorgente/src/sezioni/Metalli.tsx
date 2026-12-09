@@ -61,10 +61,11 @@ export function creaColata(cx: CanvasRenderingContext2D) {
   let gruppo = new Uint8Array(0), righe: string[][] = [], xs: Int16Array[] = []
   const mn = new Int16Array(NB), mx = new Int16Array(NB)
   const gocce = new Float32Array(N_GOCCE * 3), scint = new Float32Array(N_SCINTILLE * 2)
-  let ng = 0, ns = 0
+  let ng = 0, ns = 0, yGiu = 1e9
 
-  const prepara = (gg: Griglia, H: number) => {
-    g = gg; cw = gg.cw; ch = gg.ch; Hs = H
+  /** yMax: fin dove possono cadere le gocce, in px della griglia (sotto ci sono le scritte) */
+  const prepara = (gg: Griglia, H: number, yMax = 1e9) => {
+    g = gg; cw = gg.cw; ch = gg.ch; Hs = H; yGiu = yMax
     const n = g.col * g.rig
     let conta = 0
     for (let i = 0; i < n; i++) if (g.l[i]) conta++
@@ -164,7 +165,8 @@ export function creaColata(cx: CanvasRenderingContext2D) {
     cx.globalAlpha = 1
     if (colata) {
       cx.globalCompositeOperation = 'lighter'
-      if (yF > gy - ch && F < kMax + 3) { cx.globalAlpha = 0.5; cx.drawImage(alone, gx - W * 0.05, yF - ch * 3, W * 1.1, ch * 6) }
+      const fa = 0.5 * (1 - tratto(yF - gy + ch * 2, yGiu, yGiu + ch * 3))   // il bagliore del fronte si spegne prima delle scritte sotto
+      if (yF > gy - ch && F < kMax + 3 && fa > 0.003) { cx.globalAlpha = fa; cx.drawImage(alone, gx - W * 0.05, yF - ch * 3, W * 1.1, ch * 6) }
       cx.globalAlpha = 0.9; cx.fillStyle = '#FFF0C8'
       for (let i = 0; i < ns; i++) {
         const hx = hash(i, Math.floor(p * 97)), hy = hash(i + 50, Math.floor(p * 89))
@@ -173,9 +175,12 @@ export function creaColata(cx: CanvasRenderingContext2D) {
       for (let i = 0; i < ng; i++) {
         const caduta = (p - pDi(gocce[i * 3 + 2])) / 0.2
         if (caduta <= 0 || caduta >= 1) continue
-        cx.globalAlpha = 1 - caduta
+        const yg = gocce[i * 3 + 1] + caduta * caduta * Hs * 0.22
+        const sf = 1 - tratto(yg, yGiu - 2 * ch, yGiu)                 // le gocce si spengono prima delle scritte
+        if (sf <= 0) continue
+        cx.globalAlpha = (1 - caduta) * sf
         cx.fillStyle = caduta < 0.35 ? '#FFFFFF' : caduta < 0.7 ? '#FFBE5C' : TIEPIDO[a]
-        cx.fillText(caduta < 0.2 ? '|' : caduta < 0.5 ? '\'' : '.', gx + gocce[i * 3], gy + gocce[i * 3 + 1] + caduta * caduta * Hs * 0.22)
+        cx.fillText(caduta < 0.2 ? '|' : caduta < 0.5 ? '\'' : '.', gx + gocce[i * 3], gy + yg)
       }
       const bg = Math.sin(Math.PI * tratto(p, 0.78, 1))
       if (bg > 0.01) { cx.globalAlpha = bg * 0.38; cx.drawImage(alone, gx - W * 0.15, gy - H * 0.05, W * 1.3, H * 1.1) }

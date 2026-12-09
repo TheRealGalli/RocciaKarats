@@ -20,7 +20,8 @@
 .s-apertura .ka-alone{
   position:absolute;z-index:0;left:50%;top:var(--cyr);
   width:min(84vmin,860px);aspect-ratio:1;transform:translate(-50%,-50%) scale(calc(.5 + var(--f) * .5));pointer-events:none;
-  opacity:calc((.3 + var(--f) * .7) * (1 - var(--tu)))
+  opacity:calc((.3 + var(--f) * .7) * (1 - var(--tu)));
+  will-change:transform, opacity      /* livello suo (più piccolo dello schermo): cresce e sfuma senza ridipingere i gradienti */
 }
 .s-apertura .ka-alone::before,.s-apertura .ka-alone::after{content:"";position:absolute;inset:0;border-radius:50%}
 .s-apertura .ka-alone::before{background:radial-gradient(closest-side,rgba(205,220,255,.14),rgba(205,220,255,.04) 45%,transparent 72%);opacity:calc(1 - var(--col))}

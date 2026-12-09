@@ -85,9 +85,12 @@ const PASSI = 32
 const TINTE = Array.from({ length: PASSI + 1 }, (_, s) =>
   FREDDO.map((f, i) => `rgb(${f.map((x, j) => Math.round(x + ((GIALLO[i][j] - x) * s) / PASSI)).join(',')})`))
 const MAXC = 9000
+const FONT_P = '500 12px "JetBrains Mono",ui-monospace,monospace'   // i caratteri della pietra: misura fissa, scalata
+const MAXC_TEL = 6500        // sul telefono: griglia più rada, meno celle per fotogramma
 const VITA_SC = 680          // ms di una scintilla
 const MT = 24000             // celle della maschera della scritta (se ne elaborano solo le colonne sullo schermo)
 const VIS = 5600             // celle della scritta sullo schermo al massimo (la pietra usa il resto)
+const VIS_TEL = 4000
 const PAROLA = 'KARATS'
 
 /* Tempi della scena (t della sezione). */
@@ -106,22 +109,29 @@ export default function Apertura() {
   const ref = useRef<HTMLElement>(null)
   const scena = useRef<HTMLDivElement>(null)
   const tela = useRef<HTMLCanvasElement>(null)
-  const st = useRef({ t: 0, chiedi: () => {} })
+  const st = useRef({ t: 0, tDis: -1, lung: 1, chiedi: () => {} })
+  const cache = useRef(new Float32Array(7).fill(-9))
   const occh = useRef<HTMLSpanElement>(null)
   const righe = useRef<(HTMLSpanElement | null)[]>([])
 
   useAvanza(ref, 'scena', (t, el) => {
-    st.current.t = t
+    const S = st.current
+    S.t = t
     if (fermo) return
-    const s = el.style
-    s.setProperty('--ap', dolce(tr(t, TM.apre)).toFixed(4))              // la copertina si allarga
-    s.setProperty('--f', dolce(tr(t, TM.nasce)).toFixed(4))              // la pietra prende forma
-    s.setProperty('--col', dolce(tr(t, TM.colore)).toFixed(4))           // da bianco freddo a giallo
-    s.setProperty('--tu', dolce(tr(t, TM.giro)).toFixed(4))              // si raddrizza e si avvicina
-    s.setProperty('--fr', (1 - tr(t, TM.testiVia)).toFixed(4))           // la riga e l'occhiello cedono
-    s.setProperty('--c', (1 - tratto(t, 0, 0.04)).toFixed(4))            // invito a scorrere
-    s.setProperty('--tr', (tratto(t, 0.1, 0.16) * (1 - tratto(t, 0.5, 0.56))).toFixed(4))   // invito a trascinare (telefono)
-    st.current.chiedi()
+    const v = [
+      dolce(tr(t, TM.apre)),                                         // --ap la copertina si allarga
+      dolce(tr(t, TM.nasce)),                                        // --f la pietra prende forma
+      dolce(tr(t, TM.colore)),                                       // --col da bianco freddo a giallo
+      dolce(tr(t, TM.giro)),                                         // --tu si raddrizza e si avvicina
+      1 - tr(t, TM.testiVia),                                        // --fr la riga e l'occhiello cedono
+      1 - tratto(t, 0, 0.04),                                        // --c invito a scorrere
+      tratto(t, 0.1, 0.16) * (1 - tratto(t, 0.5, 0.56)),             // --tr invito a trascinare (telefono)
+    ]
+    // si scrive una variabile solo quando cambia davvero (meno ricalcoli di stile)
+    const nomi = ['--ap', '--f', '--col', '--tu', '--fr', '--c', '--tr'], k = cache.current, s = el.style
+    for (let i = 0; i < v.length; i++) if (Math.abs(v[i] - k[i]) > 0.0005 || (v[i] !== k[i] && (v[i] === 0 || v[i] === 1))) { k[i] = v[i]; s.setProperty(nomi[i], v[i].toFixed(4)) }
+    // la tela si ridisegna solo se la scena si è spostata di almeno un pixel (agli estremi sempre)
+    if (Math.abs(t - S.tDis) * S.lung >= 1 || t <= 0 || t >= 1) S.chiedi()
   })
 
   useEffect(() => {
@@ -130,7 +140,7 @@ export default function Apertura() {
     const g = cv.getContext('2d'); if (!g) return
 
     let W = 0, H = 0, dpr = 1, tel = false, pronto = false, vista = true, raf = 0
-    let font = '', fAtt = 0
+    let maxc = MAXC, vis = VIS
     let tya = 0, tpi = 0, pya = 0, ppi = 0                          // puntatore: obiettivo e valore addolcito
     let yi = 0, ultOra = 0, ultDis = 0                              // giro lento a riposo (accumulato solo a riposo)
     let gy = 0, gv = 0, dito = -1, dx0 = 0, dt0 = 0, giaUsato = false   // trascinamento col dito e inerzia
@@ -168,7 +178,7 @@ export default function Apertura() {
       const capPx = misS0() * (tel ? 2.25 : 1.12)
       const k = capPx / cap
       // misura delle celle: le colonne visibili per le righe della scritta restano entro VIS celle
-      const ft = Math.max(tel ? 7 : 9, Math.sqrt((W * capPx) / (0.6 * 1.04 * VIS)), Math.sqrt(((larg * k + 40) * (capPx + 40)) / (0.6 * 1.04 * MT)))
+      const ft = Math.max(W < 820 ? 8.5 : tel ? 7 : 9, Math.sqrt((W * capPx) / (0.6 * 1.04 * vis)), Math.sqrt(((larg * k + 40) * (capPx + 40)) / (0.6 * 1.04 * MT)))
       tcw = ft * 0.6; tch = ft * 1.04
       tFont = `500 ${ft.toFixed(2)}px "JetBrains Mono",ui-monospace,monospace`
       tCol = Math.ceil((larg * k) / tcw) + 2; tRig = Math.ceil(capPx / tch) + 2
@@ -190,6 +200,9 @@ export default function Apertura() {
         TCOP[r * tCol + c] = a / (SS * SS * 255)
       }
       maschera.width = maschera.height = 1
+      // i glifi della scritta si preparano adesso, non nel primo fotogramma in cui passa (tinta invisibile, poi si cancella)
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.font = tFont; g.globalAlpha = 0.003; g.fillStyle = '#000'
+      g.fillText(String.fromCharCode(...RAMPA), 0, 20); g.restore()
       // il bordo delle lettere: celle piene con una vicina vuota (prendono più luce, disegnano il contorno)
       for (let r = 0; r < tRig; r++) for (let c = 0; c < tCol; c++) {
         const i = r * tCol + c
@@ -239,10 +252,11 @@ export default function Apertura() {
 
     const misura = () => {
       W = sc.clientWidth; H = sc.clientHeight
-      dpr = Math.min(devicePixelRatio || 1, 1.5)
-      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr)
       tel = W < 820 || tocco
-      font = ''; fAtt = 0
+      dpr = Math.min(devicePixelRatio || 1, W < 820 ? 1.25 : 1.5)          // telefono: tela più leggera
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr)
+      maxc = W < 820 ? MAXC_TEL : MAXC; vis = W < 820 ? VIS_TEL : VIS
+      st.current.lung = Math.max(1, sez.offsetHeight - H)
       componi()
       if (pronto) preparaScritta()
       chiedi()
@@ -300,6 +314,7 @@ export default function Apertura() {
 
     const disegna = (ora: number) => {
       const t = fermo ? 0.5 : st.current.t
+      st.current.tDis = t
       const riposo = !fermo && t < TM.nasce[0]
       const nasce = tr(t, TM.nasce)
       const form = dolce(nasce)
@@ -374,15 +389,15 @@ export default function Apertura() {
       // misura dei caratteri: la griglia segue la pietra (più vicina = caratteri più grandi), mai oltre MAXC celle
       const bx0 = Math.max(0, x0), bx1 = Math.min(W, x1), by0 = Math.max(0, y0), by1 = Math.min(H, y1)
       const area = Math.max(0, bx1 - bx0) * Math.max(0, by1 - by0)
-      const nCol = tel ? 46 : 86
-      const fmin = tel ? 9.5 : 9
+      const nCol = W < 820 ? 42 : tel ? 46 : 86
+      const fmin = W < 820 ? 10 : tel ? 9.5 : 9
       const fbase = Math.max(fmin, (2 * S0) / (nCol * 0.6))
-      let fs = Math.max(fbase * Math.sqrt(Math.max(1, Sc / S0)), Math.sqrt(area / (0.6 * 1.16 * (MAXC - visT) * 0.92)), W / (0.6 * 1000))
+      let fs = Math.max(fbase * Math.sqrt(Math.max(1, Sc / S0)), Math.sqrt(area / (0.6 * 1.16 * (maxc - visT) * 0.92)), W / (0.6 * 1000))
       fs = Math.min(44, Math.ceil(fs * 4) / 4)
       const cw = fs * 0.6, chh = fs * 1.16
       let c0 = Math.floor(bx0 / cw), c1 = Math.ceil(bx1 / cw), r0 = Math.floor(by0 / chh), r1 = Math.ceil(by1 / chh)
       let nc = Math.max(0, c1 - c0), nr = Math.max(0, r1 - r0)
-      const budget = MAXC - visT
+      const budget = maxc - visT
       while (nc * nr > budget) { r1--; if (nc * nr <= budget) break; c1--; nc = c1 - c0; nr = r1 - r0 }
       nc = Math.max(0, c1 - c0); nr = Math.max(0, r1 - r0)
       const n = nc * nr
@@ -486,11 +501,14 @@ export default function Apertura() {
       }
 
       g.globalAlpha = fine
+      // la sagoma: unione delle facce rivolte a noi, piena e scura, con un filo d'ombra attorno:
+      // copre la scritta che passa dietro e stacca la pietra dall'alone. Quando non c'è più né scritta né alone
+      // (pietra raddrizzata) coprirebbe solo il fondo, già dello stesso nero: si salta (ed è la fase più pesante).
+      const sagoma = conScritta || giro < 0.999
+      if (sagoma) {
       if (buco > 0) {
         g.save(); g.beginPath(); g.rect(0, 0, W, H); g.arc(ox, oy, buco, 0, Math.PI * 2, true); g.clip('evenodd')
       }
-      // la sagoma: unione delle facce rivolte a noi, piena e scura, con un filo d'ombra attorno:
-      // copre la scritta che passa dietro e stacca la pietra dallo sfondo
       g.beginPath()
       for (let f = 0; f < NF; f++) {
         if (RZ[f] <= 0) continue
@@ -505,10 +523,14 @@ export default function Apertura() {
       g.globalAlpha = fine * (conScritta ? 1 : 0.86) * form
       g.fill()
       if (buco > 0) g.restore()
+      }
 
       // i caratteri: una fillText per riga e per tinta
-      if (fs !== fAtt || !font) { fAtt = fs; font = `500 ${fs}px "JetBrains Mono",ui-monospace,monospace` }
-      g.font = font; g.textBaseline = 'middle'; g.textAlign = 'left'
+      // misura del carattere fissa, ingrandita con la trasformazione: la misura cambia quasi a ogni fotogramma
+      // e ogni misura nuova costerebbe un font nuovo da preparare
+      const kf = fs / 12
+      g.setTransform(dpr * kf, 0, 0, dpr * kf, 0, 0)
+      g.font = FONT_P; g.textBaseline = 'middle'; g.textAlign = 'left'
       g.globalAlpha = fine
       for (let L = 0; L < LIV; L++) {
         g.fillStyle = tinte[L]
@@ -519,9 +541,10 @@ export default function Apertura() {
           if (a < 0) continue
           const len = e - a + 1
           for (let c = 0; c < len; c++) BUF[c] = LV[base + a + c] === L ? CH[base + a + c] : 32
-          g.fillText(String.fromCharCode.apply(null, BUF.subarray(0, len) as unknown as number[]), (c0 + a) * cw, (r0 + r + 0.5) * chh)
+          g.fillText(String.fromCharCode.apply(null, BUF.subarray(0, len) as unknown as number[]), ((c0 + a) * cw) / kf, ((r0 + r + 0.5) * chh) / kf)
         }
       }
+      g.setTransform(dpr, 0, 0, dpr, 0, 0)
 
       // gli spigoli: linee sottili, quelle interne appena accennate
       if (buco > 0) {

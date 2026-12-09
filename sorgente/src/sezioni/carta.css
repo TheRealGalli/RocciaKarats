@@ -105,7 +105,7 @@
 /* telefono: pietra in alto, testi e scheda sotto */
 @media (max-width:819px){
   .s-carta{height:290vh}
-  .s-carta .ca-intro{top:auto; bottom:calc(6svh + env(safe-area-inset-bottom,0px)); right:var(--pad); width:auto}
+  .s-carta .ca-intro{top:auto; bottom:calc(6svh + env(safe-area-inset-bottom,0px)); right:var(--pad); width:auto; will-change:opacity, transform}   /* livello suo: l'ombra del testo non si ridipinge mentre esce */
   .s-carta .ca-tit{font-size:min(11.5vw,52px)}
   .s-carta .ca-lead{font-size:16px}
   .s-carta .ca-scheda{

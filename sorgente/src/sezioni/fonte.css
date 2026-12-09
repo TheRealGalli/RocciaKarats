@@ -1,11 +1,14 @@
 /* Alla fonte. Variabili scritte da Fonte.tsx (0..1):
    --ii titolo che emerge dal buio · --il righe sotto il titolo · --io uscita dell'apertura
    --ca didascalia sotto la pietra · --vt parole del vassoio · --vv velluto · --tq invito a toccare (telefono).
-   Posizioni di didascalia, nomi e velluto: scritte da Fonte.tsx a ogni ridimensionamento, non a ogni fotogramma. */
+   Posizioni di didascalia, nomi e velluto: scritte da Fonte.tsx a ogni ridimensionamento, non a ogni fotogramma.
+   La sezione sale di uno schermo sopra la coda dell'Apertura (margine negativo, fondo trasparente): la sua scena si ferma
+   nell'istante in cui l'Apertura finisce, senza un tratto nero in mezzo. A t=0 la scena è tutta trasparente. */
 .s-fonte{
   --ii:0; --il:0; --io:1; --ca:0; --vt:0; --vv:0; --tq:0;
   position:relative; height:380vh; background:#060505; color:var(--ink);
 }
+.s-fonte:not(.fo-fermo){margin-top:-100svh; background:transparent}
 .s-fonte .fo-scena{position:sticky; top:0; height:100svh; overflow:hidden; isolation:isolate}
 .s-fonte .fo-tela{position:absolute; inset:0; width:100%; height:100%; display:block; z-index:1; pointer-events:none}
 
@@ -88,7 +91,12 @@
 /* telefono: pietra sopra, testo sotto; il vassoio diventa un elenco */
 @media (max-width:819px){
   .s-fonte{height:300vh}
-  .s-fonte .fo-intro{top:auto; bottom:calc(6svh + env(safe-area-inset-bottom,0px)); right:var(--pad); max-width:none}
+  .s-fonte .fo-intro{top:auto; bottom:calc(6svh + env(safe-area-inset-bottom,0px)); right:var(--pad); max-width:none;
+    transform:translate3d(0, calc((1 - var(--io)) * 24px), 0)}             /* esce verso il basso, lontano dalla didascalia */
+  /* sul telefono le scritte non stanno sopra le pietre: niente ombre sfocate da ridipingere mentre si muovono */
+  .s-fonte .fo-intro,
+  .s-fonte .fo-vass{text-shadow:none}
+  .s-fonte .fo-velluto{box-shadow:inset 0 1px 0 rgba(255,210,63,.1), inset 0 -40px 70px rgba(0,0,0,.55); will-change:transform, opacity}
   .s-fonte .fo-titolo{font-size:min(19vw,84px); margin-top:calc(10px - .06em)}
   .s-fonte .fo-riga{font-size:17px}
   .s-fonte .fo-intro .fo-riga:first-of-type{margin-top:16px}

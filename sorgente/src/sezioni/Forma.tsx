@@ -376,6 +376,8 @@ function fasi(tf: number, tm: number) {
   F[10] = tratto(tf, 0.03, 0.09) * (1 - tratto(tf, 0.8, 0.88))
 }
 const stretto = matchMedia('(max-width: 820px)')
+const LIVELLI = ['.fm-uno', '.fm-due', '.fm-tre', '.fm-conta', '.fm-invito--gira', '.fm-mt-testa', '.fm-mt-nomi', '.fm-invito--metallo']
+const vedi = (el: HTMLElement | null, si: boolean) => { if (el && (el.style.display === 'none') === si) el.style.display = si ? '' : 'none' }
 
 export default function Forma() {
   const ref = useRef<HTMLElement>(null), scena = useRef<HTMLDivElement>(null), tela = useRef<HTMLCanvasElement>(null)
@@ -384,6 +386,7 @@ export default function Forma() {
   const mostra = useRef<(k: number) => void>(() => {})
   const cache = useRef(new Float32Array(NOMI.length).fill(-9))
   const mtOn = useRef(fermo)
+  const livelli = useRef<(HTMLElement | null)[] | null>(null)
 
   useAvanza(ref, 'scena', (t, el) => {
     if (fermo) return
@@ -395,6 +398,11 @@ export default function Forma() {
     }
     const on = F[9] > 0.02
     if (on !== mtOn.current) { mtOn.current = on; el.classList.toggle('fm-mt-on', on) }
+    // i testi a opacità zero escono dal disegno (display none): il browser non ne ricalcola gli stili a ogni fotogramma
+    let L = livelli.current
+    if (!L) L = livelli.current = LIVELLI.map(q => el.querySelector(q) as HTMLElement | null)
+    vedi(L[0], F[0] > 0 && F[1] > 0); vedi(L[1], F[2] > 0 && F[3] > 0); vedi(L[2], F[4] > 0 && F[8] > 0)
+    vedi(L[3], F[7] > 0); vedi(L[4], F[10] > 0); vedi(L[5], F[9] > 0); vedi(L[6], F[9] > 0); vedi(L[7], F[9] > 0)
     passo.current(t)
   })
 
@@ -403,21 +411,28 @@ export default function Forma() {
     const geo = ciondolo(), g = new Griglia(), gm = new Griglia(), colata = creaColata(cx)
     const ellisse = new Float32Array(64 * 3)
     let Ws = 0, Hs = 0, dpr = 1, gx = 0, gy = 0, s = 1, font = '', tt = fermo ? 1 : 0, passoCatena = 13, apertura = 0, telefono = false
+    let fontMesso = '', testoY = 1e9
     let giro = 0                                            // rotazione data dal dito (radianti), solo mentre si costruisce
-    let attuale = -1, anim = 0, aDa = 0, aA = 0, aT0 = 0, tMira = 0, ultimo = ''
+    let attuale = -1, anim = 0, aDa = 0, aA = 0, aT0 = 0, tMira = 0, uDa = -1, uA = -1, uP = -1
+    const scorda = () => { uDa = -1 }                          // il prossimo quadro dei metalli si ridisegna comunque
     const cacheN = new Float32Array(4 * 6).fill(-9)
 
     const misura = () => {
       Ws = sc.clientWidth; Hs = sc.clientHeight
       if (!Ws || !Hs) return
       telefono = Ws < 820 || tocco
-      dpr = Math.min(devicePixelRatio || 1, 1.5)
-      c.width = Math.round(Ws * dpr); c.height = Math.round(Hs * dpr)
+      dpr = Math.min(devicePixelRatio || 1, telefono ? 1.25 : 1.5)        // telefono: tela meno densa, stesso disegno
+      c.width = Math.round(Ws * dpr); c.height = Math.round(Hs * dpr); fontMesso = ''
       // riquadro del ciondolo: in alto +4.25 unità (sopra la bail), in basso −4.95 (sotto la goccia)
       let alto: number, h: number, centro: number
       let w: number
+      const corto = Ws < 820 && Ws / Hs > 0.55                // schermo corto: testi più su (vedi .fm-corto nel CSS)
+      sez.classList.toggle('fm-corto', corto)
+      testoY = Ws < 820 ? Hs * (corto ? 0.57 : 0.61) : 1e9
       if (telefono && Ws < 820) {                            // telefono: il ciondolo più grande possibile sopra il testo
-        alto = 51 + Hs * 0.03; h = Hs * 0.585 - alto; centro = Ws / 2
+        // la punta resta sopra l'invito «Trascina di lato» (24px sopra i testi), con un poco d'aria
+        const fondoP = Math.min(0.585, (testoY - 36) / Hs / 0.988)
+        alto = 51 + Hs * 0.03; h = Hs * fondoP - alto; centro = Ws / 2
         s = Math.min(h / 8.6, (Ws - 12) / 6.3); w = Math.min(8.6 * s, Ws - 4)
       } else {
         alto = 51 + Math.max(60, Hs * 0.11); h = Hs - alto - 20; centro = Ws * (Ws < 1100 ? 0.66 : 0.64)
@@ -433,8 +448,8 @@ export default function Forma() {
       // il ciondolo finito, fermo di fronte: la griglia delle colate (identica all'ultimo fotogramma della costruzione)
       gm.vista(0, RX_FINE, 0, s, (m.col * m.cw) / 2, 4.25 * s, PERNO_Y)
       gm.pulisci(); gm.montatura(geo, 1, 1, 99, false); gm.pietra(geo, 0)
-      colata.prepara(gm, Hs)
-      ultimo = ''
+      colata.prepara(gm, Hs, testoY - 46 - gy)
+      scorda()
       ridisegna()
     }
 
@@ -475,7 +490,9 @@ export default function Forma() {
     const pulisci = () => {
       cx.setTransform(dpr, 0, 0, dpr, 0, 0)
       cx.clearRect(0, 0, Ws, Hs)
-      cx.font = font; cx.textBaseline = 'top'; cx.textAlign = 'left'
+      // il font si assegna solo quando cambia: ogni assegnazione obbliga il browser a ricalcolare gli stili della pagina
+      if (fontMesso !== font) { cx.font = font; fontMesso = font }
+      cx.textBaseline = 'top'; cx.textAlign = 'left'
     }
 
     // --- la costruzione (tf 0..1)
@@ -517,10 +534,13 @@ export default function Forma() {
         for (let pass = 0; pass < 2; pass++) {
           cx.globalAlpha = pass ? 0.62 : 0.2
           cx.beginPath()
+          let ex = NaN, ey = NaN                               // i tratti contigui diventano un solo tracciato
           for (let i = 0; i < g.nf; i++) {
             const k = i * 5
-            if ((g.fili[k + 4] > -0.6) !== (pass === 1)) continue
-            cx.moveTo(gx + g.fili[k], gy + g.fili[k + 1]); cx.lineTo(gx + g.fili[k + 2], gy + g.fili[k + 3])
+            if ((g.fili[k + 4] > -0.6) !== (pass === 1)) { ex = NaN; continue }
+            const x0 = gx + g.fili[k], y0 = gy + g.fili[k + 1]
+            if (!(Math.abs(x0 - ex) < 0.02 && Math.abs(y0 - ey) < 0.02)) cx.moveTo(x0, y0)
+            ex = gx + g.fili[k + 2]; ey = gy + g.fili[k + 3]; cx.lineTo(ex, ey)
           }
           cx.stroke()
         }
@@ -539,6 +559,11 @@ export default function Forma() {
       nomiStato(0, 0, 1)
     }
     const pianoStrato = (davanti: boolean, a: number) => {
+      // sul telefono il piano, appena nato in fondo al ciondolo, non deve passare sulle scritte: compare salendo
+      let yMax = -1e9
+      for (let i = 0; i < 64; i++) if (ellisse[i * 3 + 1] > yMax) yMax = ellisse[i * 3 + 1]
+      a *= 1 - tratto(yMax, testoY - 26, testoY - 6)
+      if (a <= 0.003) return
       cx.strokeStyle = '#FFD23F'; cx.lineWidth = davanti ? 1.25 : 1
       cx.globalAlpha = a * (davanti ? 0.85 : 0.22)
       cx.setLineDash(davanti ? NIENTE : TRATTI)
@@ -554,9 +579,8 @@ export default function Forma() {
     // --- i metalli, sul ciondolo finito
     const quadro = (da: number, a: number, p: number) => {
       if (!gm.col) return
-      const chiave = `${da}${a}${p.toFixed(4)}`
-      if (chiave === ultimo) return
-      ultimo = chiave
+      if (da === uDa && a === uA && Math.abs(p - uP) < 0.00005) return
+      uDa = da; uA = a; uP = p
       pulisci()
       catena(1, gm, colata.coloreCatena(da, a, p))
       colata.quadro(gx, gy, da, a, p)
@@ -594,7 +618,7 @@ export default function Forma() {
 
     const disegna = (t: number) => {
       if (!g.col) return
-      if (!fermo && t < K) { ultimo = ''; costruisci(t / K); return }
+      if (!fermo && t < K) { scorda(); costruisci(t / K); return }
       if (fermo) { const k = attuale < 0 ? 0 : attuale; quadro(k, k, 1); return }
       stato((t - K) / (1 - K)); quadro(SM.da, SM.a, SM.p)
     }
@@ -603,10 +627,10 @@ export default function Forma() {
     // --- colata a tempo (tasti e gesto): una sola per tocco; lo scorrimento salta al riposo del metallo scelto
     const corri = (ora: number) => {
       const p = Math.min(1, (ora - aT0) / DURATA)
-      ultimo = ''
+      scorda()
       quadro(aDa, aA, p)
       if (p < 1) anim = requestAnimationFrame(corri)
-      else { anim = 0; ultimo = ''; disegna(fermo ? 1 : tt) }
+      else { anim = 0; scorda(); disegna(fermo ? 1 : tt) }
     }
     passo.current = (t: number) => {
       tt = t
@@ -775,23 +799,36 @@ const NIENTE: number[] = [], TRATTI = [6, 6]
 /** le nervature stampate come linee lisce di spessore variabile: un tracciato per fascia di spessore, capi tondi
     (i tratti fitti di spessore appena diverso si fondono senza scalini). Usata anche dalle colate. */
 const FASCE = 14, PASSO_W = 0.7
+let FA = new Uint8Array(4096)
 export function nervature(cx: CanvasRenderingContext2D, G: Griglia, gx: number, gy: number, colore: string, alfa = 0.42) {
   if (!G.npz) return
   const P = G.pieni
   cx.strokeStyle = colore; cx.globalAlpha = alfa; cx.lineCap = 'round'; cx.lineJoin = 'round'
+  // fascia di ogni tratto, una volta per chiamata; i tratti contigui della stessa fascia diventano un solo tracciato
+  // (capi e giunti tondi: la sagoma è la stessa dei tratti separati, ma il tracciato ha molti meno pezzi)
+  if (FA.length < G.npz) FA = new Uint8Array(Math.max(G.npz, FA.length * 2))
+  let usate = 0
+  for (let i = 0; i < G.npz; i++) { const f = Math.min(FASCE, Math.max(1, Math.round(P[i * 5 + 4] / PASSO_W))); FA[i] = f; usate |= 1 << f }
   for (let f = 1; f <= FASCE; f++) {
+    if (!(usate & (1 << f))) continue
     cx.beginPath()
-    let c = 0
+    let ex = NaN, ey = NaN
     for (let i = 0; i < G.npz; i++) {
-      const k = i * 5, fi = Math.min(FASCE, Math.max(1, Math.round(P[k + 4] / PASSO_W)))
-      if (fi !== f) continue
-      cx.moveTo(gx + P[k], gy + P[k + 1]); cx.lineTo(gx + P[k + 2], gy + P[k + 3]); c++
+      if (FA[i] !== f) continue
+      const k = i * 5, x0 = gx + P[k], y0 = gy + P[k + 1]
+      if (!(Math.abs(x0 - ex) < 0.02 && Math.abs(y0 - ey) < 0.02)) cx.moveTo(x0, y0)
+      ex = gx + P[k + 2]; ey = gy + P[k + 3]; cx.lineTo(ex, ey)
     }
-    if (c) { cx.lineWidth = f * PASSO_W; cx.stroke() }
+    cx.lineWidth = f * PASSO_W; cx.stroke()
   }
   // un filo di luce al centro delle nervature: il contorno liscio sopra la massa
-  cx.globalAlpha = alfa * 0.9; cx.lineWidth = 0.8; cx.strokeStyle = '#FFF6E2'; cx.globalAlpha = alfa * 0.35
+  cx.lineWidth = 0.8; cx.strokeStyle = '#FFF6E2'; cx.globalAlpha = alfa * 0.35
   cx.beginPath()
-  for (let i = 0; i < G.npz; i++) { const k = i * 5; cx.moveTo(gx + P[k], gy + P[k + 1]); cx.lineTo(gx + P[k + 2], gy + P[k + 3]) }
+  let ex = NaN, ey = NaN
+  for (let i = 0; i < G.npz; i++) {
+    const k = i * 5, x0 = gx + P[k], y0 = gy + P[k + 1]
+    if (!(Math.abs(x0 - ex) < 0.02 && Math.abs(y0 - ey) < 0.02)) cx.moveTo(x0, y0)
+    ex = gx + P[k + 2]; ey = gy + P[k + 3]; cx.lineTo(ex, ey)
+  }
   cx.stroke(); cx.globalAlpha = 1; cx.lineCap = 'butt'
 }
