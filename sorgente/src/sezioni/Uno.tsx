@@ -34,9 +34,9 @@ const AMAX = 1.78                                     // apertura massima del co
 
 /** Dove sta la riga: u = 0..3 è la parola al centro; sotto 0 entra da destra, sopra 3 esce a sinistra. */
 function posizione(t: number) {
-  if (t < 0.14) return -1.15 * (1 - dolce(tratto(t, 0.01, 0.14)))
-  if (t < 0.7) { const x = (t - 0.14) / 0.56 * 3, i = Math.min(Math.floor(x), 2); return i + dolce(tratto(x - i, 0.32, 0.82)) }
-  return 3 + 1.3 * dolce(tratto(t, 0.71, 0.8))
+  if (t < 0.14) return -1.15 * (1 - tratto(t, 0.01, 0.14))
+  if (t < 0.7) return (t - 0.14) / 0.56 * 3   // lineare: la riga segue il dito, senza soste né scatti
+  return 3 + 1.3 * tratto(t, 0.7, 0.8)
 }
 
 // --- stato della scena: un vettore riscritto a ogni passo
