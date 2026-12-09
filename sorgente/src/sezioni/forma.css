@@ -1,0 +1,165 @@
+/* FORMA. Variabili scritte da Forma.tsx (0..1):
+   --a1/--o1 «Prima la pietra.» dentro/fuori · --a2/--o2 «Poi la forma…» dentro/fuori
+   --a3 «Un pezzo. Nessuno stampo.» parola per parola · --a4 riga in mono battuta
+   --st strato che sale (barra) · --cb barra visibile · --o3 «Un pezzo…» fuori · --mv testi e tasti dei metalli
+   --gv invito «Trascina» (solo telefono).
+   Tre ingressi diversi: la prima frase si stringe (le lettere si avvicinano alla pietra),
+   la seconda si stampa dal basso dietro una linea di strato, la terza cade parola per parola e si ferma appesa. */
+.s-forma{
+  --a1:0; --o1:1; --a2:0; --o2:1; --a3:0; --a4:0; --st:0; --cb:0; --o3:1; --mv:0; --gv:0;
+  position:relative; height:700vh; background:var(--bg); color:var(--ink);
+}
+.s-forma .fm-scena{position:sticky; top:0; height:100svh; overflow:hidden; isolation:isolate}
+.s-forma .fm-tela{position:absolute; inset:0; width:100%; height:100%; display:block; z-index:1; pointer-events:none}
+
+.s-forma .fm-t{position:absolute; z-index:2; left:var(--pad); max-width:min(42vw,620px); pointer-events:none; text-shadow:0 2px 22px rgba(6,5,5,.9), 0 0 2px rgba(6,5,5,.9)}
+.s-forma .fm-t p,.s-forma .fm-t h2{margin:0}
+.s-forma .fm-grande{font:400 clamp(56px,7.4vw,140px)/.9 var(--display); text-transform:uppercase; color:var(--ink)}
+.s-forma .fm-medio{font:400 clamp(40px,4.6vw,88px)/.95 var(--display); text-transform:uppercase; color:var(--ink)}
+.s-forma .fm-nota{margin-top:20px !important; max-width:34ch; font:400 clamp(17px,1.3vw,19px)/1.55 var(--body); color:var(--ink2)}
+
+/* 1 · PRIMA LA PIETRA: le lettere arrivano larghe e si stringono attorno al centro */
+.s-forma .fm-uno{top:calc(51px + 22svh); opacity:calc(min(1, var(--a1) * 1.6) * var(--o1)); transform:translate3d(0, calc((1 - var(--o1)) * -40px), 0)}
+.s-forma .fm-uno .eyebrow{opacity:var(--a1)}
+.s-forma .fm-uno .fm-grande{margin-top:18px; white-space:nowrap; letter-spacing:calc((1 - var(--a1)) * .3em + .005em)}
+.s-forma .fm-uno .fm-nota{opacity:clamp(0, calc(var(--a1) * 3 - 2), 1)}
+
+/* 2 · POI LA FORMA: ogni riga si stampa dal basso, una linea gialla di strato sale sul bordo */
+.s-forma .fm-due{top:calc(51px + 22svh); opacity:var(--o2); transform:translate3d(0, calc((1 - var(--o2)) * -40px), 0)}
+.s-forma .fm-riga{
+  --k:clamp(0, calc(var(--a2) * 2.4 - var(--i) * 1.1), 1);
+  position:relative; display:block; width:max-content; max-width:100%;
+  clip-path:inset(calc((1 - var(--k)) * (100% + .3em)) -.2em -.25em -.2em);
+}
+.s-forma .fm-riga::after{
+  content:""; position:absolute; left:-.1em; right:-.1em; height:2px; background:var(--anima);
+  bottom:calc(var(--k) * 100% - 1px); opacity:calc(min(var(--k), 1 - var(--k)) * 10); box-shadow:0 0 10px rgba(255,210,63,.6);
+}
+.s-forma .fm-riga + .fm-riga{color:var(--anima)}
+.s-forma .fm-due .fm-nota{opacity:clamp(0, calc(var(--a2) * 4 - 3), 1); transform:translate3d(0, calc((1 - clamp(0, calc(var(--a2) * 4 - 3), 1)) * 10px), 0)}
+
+/* 3 · UN PEZZO. NESSUNO STAMPO.: le parole cadono e si fermano, come il ciondolo sulla catena */
+.s-forma .fm-tre{top:calc(51px + 24svh); opacity:var(--o3); transform:translate3d(0, calc((1 - var(--o3)) * -40px), 0)}
+.s-forma .fm-w{
+  --k:clamp(0, calc(var(--a3) * 3.4 - var(--i) * .9), 1);
+  display:inline-block; white-space:pre; opacity:min(1, calc(var(--k) * 2.5));
+  transform:translate3d(0, calc((1 - var(--k)) * (1 - var(--k)) * -.6em), 0);
+}
+.s-forma .fm-parole br + .fm-w{--k:clamp(0, calc(var(--a3) * 3.4 - 1.2 - var(--i) * .9), 1)}
+.s-forma .fm-parole br ~ .fm-w{color:var(--anima)}
+.s-forma .fm-mono{margin-top:26px !important; font:500 14px/1.5 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--ink2)}
+.s-forma .fm-mono span{display:inline-block; clip-path:inset(-.3em calc((1 - var(--a4)) * 100%) -.3em 0)}
+.s-forma .fm-mono::after{content:"_"; color:var(--anima); opacity:calc(var(--a4) * (1 - var(--a4)) * 4 + var(--a4) * .6)}
+
+/* barra degli strati: niente numeri, si riempie dal basso */
+.s-forma .fm-conta{
+  position:absolute; z-index:2; right:var(--pad); top:50%; transform:translate3d(0,-50%,0);
+  display:flex; flex-direction:column; align-items:center; gap:12px; opacity:var(--cb); pointer-events:none;
+}
+.s-forma .fm-conta small{font:500 11.5px/1 var(--mono); letter-spacing:.24em; text-transform:uppercase; color:var(--mute)}
+.s-forma .fm-binario{
+  position:relative; display:block; width:9px; height:40svh;
+  background:repeating-linear-gradient(to top, var(--line2) 0 1px, transparent 1px 7px);
+}
+.s-forma .fm-pieno{
+  position:absolute; inset:0; display:block;
+  background:repeating-linear-gradient(to top, var(--anima) 0 1px, transparent 1px 7px);
+  transform:scaleY(var(--st)); transform-origin:50% 100%;
+}
+.s-forma .fm-segno{
+  position:absolute; left:-7px; right:-7px; height:2px; display:block; background:var(--anima);
+  bottom:calc(var(--st) * 100%); box-shadow:0 0 8px rgba(255,210,63,.7);
+}
+
+/* METALLI, nella stessa scena: il ciondolo resta, cambia il testo.
+   Ogni nome: --vis visibile · --cut quanto è tagliato dall'alto · --drop quanto scivola giù (em)
+   --hot bianco caldo che si raffredda nel colore --c · --edge orlo incandescente sul taglio · --rv la riga */
+.s-forma .fm-ancora{position:absolute; left:0; top:calc((100% - 100vh) * .64); width:1px; height:1px; pointer-events:none}
+.s-forma .fm-mt-testa{position:absolute; z-index:2; left:var(--pad); top:calc(51px + 9svh); max-width:min(40vw,560px); pointer-events:none;
+  opacity:var(--mv); transform:translate3d(0, calc((1 - var(--mv)) * 30px), 0)}
+.s-forma .fm-mt-titolo{margin:14px 0 0; font:400 clamp(36px,3.6vw,64px)/.95 var(--display); text-transform:uppercase; color:var(--ink)}
+.s-forma .fm-mt-sotto{margin:14px 0 0; max-width:32ch; font:400 17px/1.55 var(--body); color:var(--ink2)}
+.s-forma .fm-mt-nomi{position:absolute; inset:0; z-index:2; pointer-events:none; opacity:var(--mv)}
+.s-forma .fm-mt-nome{
+  --vis:0; --cut:1; --drop:0; --hot:0; --edge:0; --rv:0;
+  position:absolute; left:var(--pad); right:var(--pad); top:max(calc(51px + 34svh), 330px); opacity:var(--vis);
+}
+.s-forma .fm-mt-gigante{margin:0; font:400 clamp(72px,8.4vw,168px)/.84 var(--display); text-transform:uppercase; letter-spacing:.005em; white-space:nowrap}
+.s-forma .fm-mt-gigante span{
+  position:relative; display:inline-block;
+  color:color-mix(in srgb, #FFF6E2 calc(var(--hot) * 100%), var(--c));
+  clip-path:inset(calc(var(--cut) * (100% + .5em)) -.1em -.4em -.1em);
+  transform:translate3d(0, calc(var(--drop) * 1em), 0);
+}
+.s-forma .fm-mt-gigante span::after{
+  content:""; position:absolute; left:0; right:0; height:3px; top:calc(var(--cut) * (100% + .5em));
+  background:#FFD27A; opacity:var(--edge); box-shadow:0 0 14px 3px rgba(255,154,60,.55);
+}
+.s-forma .fm-mt-riga{
+  margin:18px 0 0 .3vw; max-width:36ch; font:500 clamp(17px,1.35vw,20px)/1.5 var(--body); color:var(--ink2);
+  opacity:var(--rv); transform:translate3d(0, calc((1 - var(--rv)) * 8px), 0);
+}
+.s-forma .fm-mt-riga::before{content:""; display:inline-block; vertical-align:middle; width:22px; height:1px; margin-right:12px; background:var(--c)}
+.s-forma .fm-mt-scegli{
+  position:absolute; z-index:4; left:var(--pad); bottom:calc(5svh + env(safe-area-inset-bottom,0px));
+  display:flex; flex-wrap:wrap; gap:10px; opacity:var(--mv); visibility:hidden;
+}
+.s-forma.fm-mt-on .fm-mt-scegli{visibility:visible}
+.s-forma .fm-mt-scegli button{
+  display:inline-flex; align-items:center; gap:10px; min-height:44px; padding:0 18px;
+  font:500 12.5px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:var(--ink2);
+  background:rgba(6,5,5,.72); border:1px solid var(--line2); border-radius:999px;
+  transition:color .25s var(--ease), border-color .25s var(--ease), background-color .25s var(--ease);
+}
+.s-forma .fm-mt-scegli button i{display:block; width:10px; height:10px; rotate:45deg; background:var(--c); box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+.s-forma .fm-mt-scegli button:hover{color:var(--ink); border-color:color-mix(in srgb, var(--c) 60%, var(--line2))}
+.s-forma .fm-mt-scegli button[aria-pressed="true"]{color:var(--bg); background:var(--c); border-color:var(--c)}
+.s-forma .fm-mt-scegli button[aria-pressed="true"] i{background:var(--bg)}
+
+/* inviti al tocco: solo telefono, spariscono dopo il primo uso */
+.s-forma .fm-invito{display:none}
+
+/* telefono: ciondolo sopra, testi sotto in una colonna; barra orizzontale in alto; tasti due per riga in fondo */
+@media (max-width:819px){
+  .s-forma{height:520vh}
+  .s-forma .fm-scena{touch-action:pan-y}
+  .s-forma .fm-t{left:var(--pad); right:var(--pad); top:61svh; max-width:none}
+  .s-forma .fm-grande{font-size:min(13vw,64px)}
+  .s-forma .fm-uno .fm-grande{margin-top:10px; white-space:normal}
+  .s-forma .fm-medio{font-size:min(10vw,48px)}
+  .s-forma .fm-riga{text-wrap:balance}
+  .s-forma .fm-nota{font-size:16px; margin-top:12px !important}
+  .s-forma .fm-mono{font-size:11.5px; letter-spacing:.06em; margin-top:16px !important}
+  .s-forma .fm-mono::after{display:none}
+  .s-forma .fm-conta{right:auto; left:var(--pad); top:calc(51px + 12px); transform:none; flex-direction:row; gap:10px}
+  .s-forma .fm-conta small{font-size:11px}
+  .s-forma .fm-conta small:last-child{display:none}
+  .s-forma .fm-binario{width:34vw; height:9px; background:repeating-linear-gradient(to right, var(--line2) 0 1px, transparent 1px 6px)}
+  .s-forma .fm-pieno{background:repeating-linear-gradient(to right, var(--anima) 0 1px, transparent 1px 6px); transform:scaleX(var(--st)); transform-origin:0 50%}
+  .s-forma .fm-segno{left:calc(var(--st) * 100%); right:auto; bottom:auto; top:-5px; width:2px; height:19px}
+
+  .s-forma .fm-mt-testa{left:var(--pad); right:var(--pad); top:61svh; max-width:none}
+  .s-forma .fm-mt-testa .eyebrow,.s-forma .fm-mt-sotto{display:none}
+  .s-forma .fm-mt-titolo{margin:0; font-size:30px}
+  .s-forma .fm-mt-nome{top:calc(61svh + 44px)}
+  .s-forma .fm-mt-gigante{font-size:min(15vw,60px)}
+  .s-forma .fm-mt-riga{font-size:16px; margin-top:10px}
+  .s-forma .fm-mt-scegli{right:var(--pad); display:grid; grid-template-columns:1fr 1fr; gap:8px; bottom:calc(3svh + env(safe-area-inset-bottom,0px))}
+  .s-forma .fm-mt-scegli button{justify-content:center; min-height:48px; padding:0 10px; font-size:12px; letter-spacing:.1em}
+
+  .s-forma .fm-invito{display:block; position:absolute; z-index:2; left:0; right:0; bottom:calc(3svh + env(safe-area-inset-bottom,0px)); margin:0; text-align:center; pointer-events:none;
+    font:500 11px/1 var(--mono); letter-spacing:.24em; text-transform:uppercase; color:var(--ink2)}
+  .s-forma .fm-invito i{font-style:normal; color:var(--anima); margin:0 .9em}
+  .s-forma .fm-invito--gira{opacity:var(--gv)}
+  .s-forma .fm-invito--metallo{bottom:auto; top:calc(61svh - 24px); opacity:calc(var(--mv) * .9)}
+  .s-forma.fm-usato-gira .fm-invito--gira,.s-forma.fm-usato-metallo .fm-invito--metallo{display:none}
+}
+
+/* meno movimento: il ciondolo finito e appeso con i metalli, il racconto sotto */
+.s-forma.fm-fermo{height:auto; --mv:1}
+.s-forma.fm-fermo .fm-scena{position:relative; height:100svh; min-height:640px}
+.s-forma .fm-statico .fm-medio{margin-top:34px}
+.s-forma .fm-statico .fm-grande{margin-top:34px; color:var(--anima)}
+@media (max-width:819px){
+  .s-forma .fm-statico .fm-grande{font-size:min(12vw,56px)}
+}

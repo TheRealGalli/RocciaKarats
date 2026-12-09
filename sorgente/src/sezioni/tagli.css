@@ -1,0 +1,170 @@
+/* Tagli. Variabili scritte da Tagli.tsx:
+   sulla sezione --io (apertura che resta) · --ix (indice acceso) · --ci (chiusura);
+   su ogni taglio --e (entrata 0..1) e --o (uscita 1..0).
+   Ogni nome entra in un modo suo (tg-v0 … tg-v9); dentro il nome ogni lettera ha --i, --n, --c (distanza dal centro), --dx --dy --dr. */
+.s-tagli{
+  --io:1; --ix:0; --ci:0;
+  position:relative; height:520vh; background:#060505; color:var(--ink);
+}
+.s-tagli .tg-scena{position:sticky; top:0; height:100svh; overflow:hidden; isolation:isolate; touch-action:pan-y}
+.s-tagli .tg-tela{position:absolute; inset:0; width:100%; height:100%; display:block; z-index:1; pointer-events:none}
+.s-tagli .tg-oro{color:var(--anima)}
+
+.s-tagli .tg-intro,
+.s-tagli .tg-taglio,
+.s-tagli .tg-fine{position:absolute; z-index:2; pointer-events:none; text-shadow:0 2px 24px rgba(6,5,5,.92), 0 0 2px rgba(6,5,5,.9)}
+.s-tagli .tg-taglio p,
+.s-tagli .tg-fine p,
+.s-tagli .tg-taglio h3{margin:0}
+
+/* APERTURA */
+.s-tagli .tg-intro{
+  left:var(--pad); top:calc(51px + 9svh); max-width:min(560px,32vw);
+  opacity:var(--io); transform:translate3d(calc((1 - var(--io)) * -30px),0,0);
+}
+.s-tagli .tg-intro .h2{font-size:clamp(40px,4.3vw,76px); text-shadow:none}
+.s-tagli .tg-intro .lead{max-width:32ch}
+
+/* UN TAGLIO: numero e riga in alto a sinistra, nome gigante in basso */
+.s-tagli .tg-taglio{inset:0; --e:0; --o:1}
+.s-tagli .tg-num{
+  position:absolute; left:var(--pad); top:calc(51px + 9svh);
+  display:flex; align-items:baseline; gap:12px; font-family:var(--mono); font-variant-numeric:tabular-nums;
+  opacity:calc(var(--e) * var(--o));
+  transform:translate3d(0, calc((1 - var(--e)) * 18px + (1 - var(--o)) * -14px), 0);
+}
+.s-tagli .tg-num b{font:500 clamp(44px,4.6vw,84px)/1 var(--mono); color:var(--anima); letter-spacing:-.03em}
+.s-tagli .tg-num span{font:500 13px/1 var(--mono); letter-spacing:.2em; color:var(--mute)}
+.s-tagli .tg-riga{
+  --r:clamp(0, calc((var(--e) - .4) * 2.4), 1);
+  position:absolute; left:var(--pad); top:calc(51px + 9svh + clamp(64px,6.4vw,110px)); max-width:min(34ch,28vw);
+  font:500 14px/1.6 var(--mono); letter-spacing:.06em; color:var(--ink2);
+  clip-path:inset(-.4em calc((1 - var(--r)) * 100%) -.4em 0);
+  opacity:var(--o);
+}
+.s-tagli .tg-riga::before{content:"› "; color:var(--anima)}
+.s-tagli .tg-nome{
+  position:absolute; left:var(--pad); right:var(--pad); bottom:5svh;
+  font:400 min(9.4vw,17svh)/.9 var(--display); text-transform:uppercase; letter-spacing:.005em; color:var(--ink); white-space:nowrap; text-shadow:none;
+  opacity:var(--o); translate:0 calc((1 - var(--o)) * -.12em);
+}
+.s-tagli .tg-parola{display:inline-block; white-space:nowrap}
+.s-tagli .tg-l{
+  display:inline-block;
+  --l:clamp(0, calc(var(--e) * 1.7 - var(--i) / var(--n) * .7), 1);
+}
+
+/* 01 brillante: le lettere salgono da sotto la riga, una dopo l'altra */
+.s-tagli .tg-v0 .tg-nome{clip-path:inset(-.4em -.2em -.02em -.2em)}
+.s-tagli .tg-v0 .tg-l{transform:translate3d(0, calc((1 - var(--l)) * 1.05em), 0)}
+/* 02 ovale: cadono dall'alto, ruotando appena */
+.s-tagli .tg-v1 .tg-l{opacity:var(--l); transform:translate3d(0, calc((1 - var(--l)) * -.55em), 0) rotate(calc((1 - var(--l)) * -14deg))}
+/* 03 pera: gocciolano, si allungano dall'alto */
+.s-tagli .tg-v2 .tg-l{transform-origin:50% 0; opacity:calc(var(--l) * 2); transform:translate3d(0, calc((1 - var(--l)) * -.25em), 0) scaleY(calc(.05 + .95 * var(--l)))}
+/* 04 marquise: arriva lunga e affilata da sinistra, inclinata dalla corsa */
+.s-tagli .tg-v3 .tg-nome > span{display:inline-block; opacity:var(--e); transform:translate3d(calc((1 - var(--e)) * -36vw), 0, 0) skewX(calc((1 - var(--e)) * -26deg)); transform-origin:left bottom}
+/* 05 cuore: le lettere sparse si ricompongono */
+.s-tagli .tg-v4 .tg-l{opacity:calc(var(--l) * 1.4); transform:translate3d(calc((1 - var(--l)) * var(--dx) * 1em), calc((1 - var(--l)) * var(--dy) * 1em), 0) rotate(calc((1 - var(--l)) * var(--dr) * 1deg))}
+/* 06 cuscino: si apre morbido dal centro */
+.s-tagli .tg-v5 .tg-nome > span{display:inline-block; clip-path:inset(-.4em calc((1 - var(--e)) * 50%) -.2em calc((1 - var(--e)) * 50%)); transform:scale(calc(.94 + .06 * var(--e))); transform-origin:50% 60%}
+/* 07 princess: le lettere larghe si stringono in squadra */
+.s-tagli .tg-v6 .tg-nome{letter-spacing:calc((1 - var(--e)) * .55em + .005em)}
+.s-tagli .tg-v6 .tg-nome > span{opacity:var(--e)}
+/* 08 smeraldo: a gradini, ogni lettera scatta al suo posto */
+.s-tagli .tg-v7 .tg-l{opacity:clamp(0, calc((var(--l) - .5) * 100), 1); transform:translate3d(0, calc((1 - var(--l)) * (var(--i) + 1) * .07em), 0)}
+/* 09 Asscher: si ribalta in piedi, come una faccia del quadrato */
+.s-tagli .tg-v8 .tg-nome > span{display:inline-block; opacity:var(--e); transform:perspective(900px) rotateX(calc((1 - var(--e)) * -88deg)); transform-origin:50% 100%}
+/* 10 radiante: si accende dal centro verso i lati */
+.s-tagli .tg-v9 .tg-l{
+  --l:clamp(0, calc(var(--e) * 1.7 - var(--c) * .7), 1);
+  opacity:var(--l); transform:scale(calc(1 + (1 - var(--l)) * 1.1))
+}
+
+/* INDICE: le miniature a destra, quella attiva accesa */
+.s-tagli .tg-indice{
+  position:absolute; z-index:3; right:calc(var(--pad) - 10px); top:calc(51px + (100svh - 51px) / 2); transform:translateY(-50%);
+  list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px;
+  opacity:var(--ix); pointer-events:none;
+}
+.s-tagli .tg-indice li{margin:0}
+.s-tagli .tg-dito{display:none}
+.s-tagli .tg-indice button{
+  display:flex; align-items:center; gap:10px; flex-direction:row-reverse;
+  background:none; border:0; padding:4px 6px; min-height:44px; color:var(--mute);
+  pointer-events:auto; transition:color .3s var(--ease);
+}
+.s-tagli .tg-indice svg{width:34px; height:34px; overflow:visible}
+.s-tagli .tg-indice span{font:500 11px/1 var(--mono); letter-spacing:.16em; font-variant-numeric:tabular-nums}
+.s-tagli .tg-m-g{fill:none; stroke:currentColor; stroke-width:1.1px; vector-effect:non-scaling-stroke}
+.s-tagli .tg-m-f{fill:none; stroke:currentColor; stroke-width:.7px; vector-effect:non-scaling-stroke; opacity:.55}
+.s-tagli .tg-indice button:hover{color:var(--ink2)}
+.s-tagli .tg-indice li.is-on button{color:var(--anima)}
+.s-tagli .tg-indice li.is-on svg{filter:drop-shadow(0 0 6px rgba(255,210,63,.55))}
+.s-tagli .tg-indice li.is-on .tg-m-f{opacity:.9}
+
+/* CHIUSURA */
+.s-tagli .tg-fine{left:var(--pad); right:var(--pad); bottom:6svh}
+.s-tagli .tg-fine-a,
+.s-tagli .tg-fine-b{text-shadow:none}
+.s-tagli .tg-fine-a{
+  font:400 min(4.4vw,7.6svh)/.95 var(--display); text-transform:uppercase; color:var(--ink);
+  opacity:clamp(0, calc(var(--ci) * 3), 1); transform:translate3d(0, calc((1 - clamp(0, calc(var(--ci) * 3), 1)) * .5em), 0);
+}
+.s-tagli .tg-fine-b{
+  --b:clamp(0, calc(var(--ci) * 2 - .5), 1);
+  margin-top:.04em !important;
+  font:400 min(8.6vw,14.5svh)/.9 var(--display); text-transform:uppercase; color:var(--anima); white-space:nowrap;
+  clip-path:inset(-.3em calc((1 - var(--b)) * 100%) -.2em 0);
+}
+.s-tagli .tg-fine-c{
+  margin-top:18px !important; max-width:52ch;
+  font:500 14px/1.6 var(--mono); letter-spacing:.06em; color:var(--ink2);
+  opacity:clamp(0, calc(var(--ci) * 3 - 2), 1);
+}
+
+/* telefono: indice in alto, pietra, numero e riga sotto la pietra, nome in fondo */
+@media (max-width:819px){
+  .s-tagli{height:360vh}
+  .s-tagli .tg-intro{left:var(--pad); right:var(--pad); top:auto; bottom:calc(5svh + env(safe-area-inset-bottom,0px)); max-width:none}
+  .s-tagli .tg-intro .h2{font-size:clamp(34px,10vw,52px); margin-top:10px}
+  .s-tagli .tg-intro .lead{font-size:16px; margin-top:10px}
+  .s-tagli .tg-indice{
+    top:calc(51px + 8px); left:var(--pad); right:var(--pad); transform:none;
+    flex-direction:row; justify-content:space-between; gap:0;
+  }
+  .s-tagli .tg-indice button{flex-direction:column; justify-content:center; gap:4px; padding:2px 4px; min-width:46px; min-height:52px}
+  .s-tagli .tg-indice svg{width:30px; height:30px}
+  .s-tagli .tg-indice span{font-size:11px}
+  /* invito al gesto di lato: sotto l'indice, sparisce dopo il primo uso */
+  .s-tagli .tg-dito{
+    display:block; position:absolute; z-index:2; left:0; right:0; top:calc(51px + 70px); margin:0; text-align:center; pointer-events:none;
+    font:500 11px/1 var(--mono); letter-spacing:.22em; text-indent:.22em; text-transform:uppercase; color:var(--ink2);
+    text-shadow:0 0 6px #060505, 0 0 12px #060505, 0 0 2px #060505;
+    opacity:calc(var(--ix) * .85); transition:opacity .5s var(--ease)
+  }
+  .s-tagli.tg-usato .tg-dito{opacity:0}
+  .s-tagli .tg-num{top:auto; bottom:calc(5svh + min(28vw,128px) + 78px); gap:10px}
+  .s-tagli .tg-num b{font-size:34px}
+  .s-tagli .tg-num span{font-size:12px}
+  .s-tagli .tg-riga{top:auto; bottom:calc(5svh + min(28vw,128px) + 18px); max-width:none; right:var(--pad); font-size:16px; letter-spacing:0; line-height:1.45}
+  .s-tagli .tg-nome{bottom:calc(4svh + env(safe-area-inset-bottom,0px)); font-size:min(13.4vw,62px); line-height:.92; white-space:normal}
+  .s-tagli .tg-fine{bottom:calc(5svh + env(safe-area-inset-bottom,0px))}
+  .s-tagli .tg-fine-a{font-size:min(9vw,44px)}
+  .s-tagli .tg-fine-b{font-size:min(17vw,84px)}
+  .s-tagli .tg-fine-c{font-size:16px; letter-spacing:0; margin-top:12px !important}
+}
+
+/* meno movimento: la pietra ferma e l'elenco dei tagli */
+.s-tagli.tg-fermo{height:auto}
+.s-tagli.tg-fermo .tg-scena{position:relative; height:78svh}
+.s-tagli .tg-statico{padding-top:0}
+.s-tagli .tg-elenco{list-style:none; margin:40px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:22px 32px}
+.s-tagli .tg-elenco li{display:flex; gap:16px; align-items:flex-start; color:var(--ink2)}
+.s-tagli .tg-elenco svg{flex:none; width:48px; height:48px; color:var(--anima); overflow:visible}
+.s-tagli .tg-e-n{font:400 26px/1 var(--display); text-transform:uppercase; color:var(--ink)}
+.s-tagli .tg-e-n b{font:500 13px/1 var(--mono); color:var(--anima); margin-right:6px; vertical-align:middle}
+.s-tagli .tg-e-r{margin-top:6px; font-size:16px; line-height:1.5; color:var(--ink2)}
+.s-tagli .tg-fine-statico{margin-top:48px; font:400 clamp(36px,5vw,72px)/.95 var(--display); text-transform:uppercase}
+@media (max-width:819px){
+  .s-tagli.tg-fermo .tg-scena{height:56svh}
+}

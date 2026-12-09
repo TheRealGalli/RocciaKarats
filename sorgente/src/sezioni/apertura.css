@@ -1,0 +1,78 @@
+/* Apertura: copertina a scena ferma.
+   Variabili scritte da Apertura.tsx sul nodo della sezione (0..1):
+   --ap la copertina raccolta si allarga · --f la pietra prende forma
+   --col da bianco freddo a giallo · --tu si raddrizza e si avvicina · --fr occhiello e riga visibili · --c invito a scorrere
+   --tr invito a trascinare (solo telefono). --cyr (px) centro della pietra: resta al centro per tutta la scena.
+   Su occhiello e righe Apertura.tsx scrive --dx --dy: di quanto stanno spostati a riposo per stringersi attorno alla pietra.
+   La pietra e la scritta KARATS (che le passa dietro, da sinistra a destra) sono sulla tela. Piani: alone 0, tela 2, testi 3.
+   Lo stato iniziale è visibile senza animazioni a tempo: i testi non dipendono da animazioni CSS d'ingresso. */
+
+.s-apertura{
+  --ap:0; --f:0; --col:0; --tu:0; --fr:1; --c:1; --tr:0;
+  --cyr:50%;
+  position:relative;height:360vh;background:var(--bg)
+}
+.s-apertura[data-tocco]{height:300vh}
+
+.s-apertura .ka-scena{position:sticky;top:0;height:100svh;overflow:hidden;isolation:isolate;background:var(--bg);touch-action:pan-y}
+
+/* --- alone dietro la pietra: freddo all'inizio, giallo dopo; si spegne quando lo sguardo entra nella tavola */
+.s-apertura .ka-alone{
+  position:absolute;z-index:0;left:50%;top:var(--cyr);
+  width:min(84vmin,860px);aspect-ratio:1;transform:translate(-50%,-50%) scale(calc(.5 + var(--f) * .5));pointer-events:none;
+  opacity:calc((.3 + var(--f) * .7) * (1 - var(--tu)))
+}
+.s-apertura .ka-alone::before,.s-apertura .ka-alone::after{content:"";position:absolute;inset:0;border-radius:50%}
+.s-apertura .ka-alone::before{background:radial-gradient(closest-side,rgba(205,220,255,.14),rgba(205,220,255,.04) 45%,transparent 72%);opacity:calc(1 - var(--col))}
+.s-apertura .ka-alone::after{background:radial-gradient(closest-side,color-mix(in srgb,var(--anima) 20%,transparent),color-mix(in srgb,var(--anima) 6%,transparent) 45%,transparent 72%);opacity:var(--col)}
+
+/* --- la tela: pietra e scritta */
+.s-apertura .ka-tela{position:absolute;z-index:2;inset:0;width:100%;height:100%;display:block}
+
+/* --- occhiello in alto a sinistra, riga in basso a sinistra (il loro posto finale). A riposo stanno spostati
+   (--dx --dy, misurati in Apertura.tsx) e si stringono centrati attorno alla pietra; --ap li riporta al posto. */
+.s-apertura .ka-testo{
+  position:absolute;z-index:3;inset:calc(51px + 4.5svh) 5vw 5svh;display:flex;flex-direction:column;justify-content:space-between;
+  pointer-events:none;opacity:var(--fr);transform:translateY(calc((1 - var(--fr)) * -14px))
+}
+.s-apertura .ka-riga{font-size:clamp(17px,1.35vw,21px);line-height:1.5;color:var(--ink2)}
+.s-apertura .ka-rl{display:block;width:max-content}
+.s-apertura .ka-occh,
+.s-apertura .ka-rl{--dx:0px;--dy:0px;transform:translate(calc(var(--dx) * (1 - var(--ap))),calc(var(--dy) * (1 - var(--ap))))}
+.s-apertura .ka-occh{align-self:flex-start}
+
+/* --- invito a scorrere: in basso al centro, sotto la copertina; sparisce appena si scorre */
+.s-apertura .ka-scorri{
+  position:absolute;z-index:3;left:50%;bottom:4.5svh;display:flex;flex-direction:column;align-items:center;gap:10px;
+  font:500 11px/1 var(--mono);letter-spacing:.28em;text-indent:.28em;text-transform:uppercase;color:var(--mute);
+  opacity:var(--c);transform:translate(-50%,calc((1 - var(--c)) * 10px));pointer-events:none
+}
+/* --- invito a trascinare: solo telefono, sparisce dopo il primo uso */
+.s-apertura .ka-trascina{display:none}
+.s-apertura .ka-scorri i{position:relative;width:1px;height:46px;overflow:hidden;background:var(--line2)}
+.s-apertura .ka-scorri i::after{content:"";position:absolute;left:0;top:0;width:1px;height:40%;background:var(--anima);animation:ka-goccia 1.8s cubic-bezier(.6,0,.3,1) infinite}
+@keyframes ka-goccia{from{transform:translateY(-100%)}to{transform:translateY(260%)}}
+
+/* --- telefono: pietra in alto, scritta sotto (sulla tela), riga sotto la scritta */
+@media (max-width:819px){
+  .s-apertura,.s-apertura[data-tocco]{height:300vh}
+  .s-apertura .ka-testo{inset:calc(51px + 18px) 20px auto;display:block}
+  .s-apertura .ka-testo .eyebrow{font-size:11px;letter-spacing:.12em;white-space:nowrap;gap:8px}
+  .s-apertura .ka-testo .eyebrow::before{width:16px}
+  .s-apertura .ka-riga{position:absolute;left:0;right:0;top:calc(80svh - 51px - 18px);font-size:17px;line-height:1.45}
+  .s-apertura .ka-scorri{bottom:3svh}
+  .s-apertura .ka-scorri i{height:34px}
+  .s-apertura .ka-trascina{
+    display:block;position:absolute;z-index:3;right:20px;top:calc(51px + 50px);pointer-events:none;
+    font:500 11px/1 var(--mono);letter-spacing:.22em;text-transform:uppercase;color:var(--ink2);
+    opacity:var(--tr);transition:opacity .5s var(--ease)
+  }
+  .s-apertura.ka-usato .ka-trascina{opacity:0}
+}
+
+/* --- meno movimento: la pietra formata e gialla con la scritta, ferma; tutto leggibile */
+@media (prefers-reduced-motion:reduce){
+  .s-apertura,.s-apertura[data-tocco]{height:100svh}
+  .s-apertura .ka-scena{--ap:1;--f:1;--col:1;--tu:0;--fr:1;--c:0;--tr:0}
+  .s-apertura .ka-scorri i::after{animation:none}
+}

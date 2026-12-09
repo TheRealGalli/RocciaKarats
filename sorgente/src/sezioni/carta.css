@@ -1,0 +1,147 @@
+/* Ogni pietra ha un nome. Variabili scritte da Carta.tsx (0..1):
+   --ci titolo scritto da sinistra (come il laser) · --co uscita dell'apertura · --st strumento (cornice, etichette)
+   --sc scheda · --zk ingrandimento · --ri ritorno alla pietra intera · --fi frase finale · --tc invito a toccare (telefono).
+   Ogni riga della scheda riceve --r (0..1) da Carta.tsx; il testo della voce lo scrive Carta.tsx, decifrandolo. */
+.s-carta{
+  --ci:0; --co:1; --st:0; --sc:0; --zk:0; --ri:0; --fi:0; --tc:0;
+  position:relative; height:340vh; background:#060505; color:var(--ink);
+}
+.s-carta .ca-scena{position:sticky; top:0; height:100svh; overflow:hidden; isolation:isolate}
+.s-carta .ca-tela{position:absolute; inset:0; width:100%; height:100%; display:block; z-index:1; pointer-events:none}
+
+.s-carta .ca-intro,
+.s-carta .ca-scheda,
+.s-carta .ca-fine,
+.s-carta .ca-lab,
+.s-carta .ca-zoom{position:absolute; z-index:2; pointer-events:none; margin:0}
+.s-carta .ca-intro,
+.s-carta .ca-fine{text-shadow:0 2px 24px rgba(6,5,5,.92), 0 0 2px rgba(6,5,5,.9)}
+
+/* APERTURA: il titolo si scrive da sinistra, con un cursore giallo sul bordo, come la linea laser */
+.s-carta .ca-intro{
+  left:var(--pad); top:calc(51px + 9svh); width:min(44vw, 780px);
+  opacity:var(--co); transform:translate3d(calc((1 - var(--co)) * -30px), 0, 0);
+}
+.s-carta .ca-intro .eyebrow{opacity:min(1, calc(var(--ci) * 3))}
+.s-carta .ca-scritta{
+  --w:clamp(0, calc(var(--ci) * 2.3 - var(--k) * 1.05 - .15), 1);
+  position:relative; display:inline-block;
+}
+.s-carta .ca-testo{display:inline-block; clip-path:inset(-.2em calc((1 - var(--w)) * 100%) -.2em 0)}
+.s-carta .ca-cursore{
+  position:absolute; top:.04em; bottom:.1em; left:calc(var(--w) * 100%); width:2px; margin-left:2px;
+  background:var(--anima); box-shadow:0 0 12px var(--anima), 0 0 2px #fff;
+  opacity:clamp(0, calc(min(var(--w), 1 - var(--w)) * 30), 1);
+}
+.s-carta .ca-lead{max-width:40ch; opacity:clamp(0, calc(var(--ci) * 4 - 3), 1)}
+
+/* etichette dello strumento */
+.s-carta .ca-lab{
+  font:500 11px/1 var(--mono); letter-spacing:.24em; text-transform:uppercase; color:var(--ink2);
+  opacity:var(--st); white-space:nowrap;
+}
+.s-carta .ca-lab::before{content:"› "; color:var(--anima)}
+.s-carta .ca-zoom{transform:translateX(-100%); opacity:var(--st); display:grid; gap:8px; justify-items:end}
+.s-carta .ca-zoom span{font:500 11px/1 var(--mono); letter-spacing:.24em; text-transform:uppercase; color:var(--mute)}
+.s-carta .ca-zoom i{display:block; width:120px; height:3px; background:var(--line2); position:relative; overflow:hidden}
+.s-carta .ca-zoom i::after{content:""; position:absolute; inset:0; background:var(--anima); transform-origin:left; transform:scaleX(var(--zk))}
+
+/* SCHEDA: si apre la riga di testa, poi ogni voce si decifra e la sua fila di punti corre verso destra */
+.s-carta .ca-scheda{
+  left:62vw; top:calc(51px + 20svh); width:min(32vw, 540px);
+  opacity:min(1, calc(var(--sc) * 3));
+  padding:22px 26px 18px; border-radius:6px;
+  background:linear-gradient(180deg, rgba(20,16,12,.82), rgba(10,8,7,.82));
+  box-shadow:inset 0 0 0 1px rgba(245,241,236,.07);
+}
+.s-carta .ca-scheda::before{
+  content:""; position:absolute; left:0; right:0; top:0; height:1px; background:var(--anima);
+  transform-origin:left; transform:scaleX(var(--sc)); box-shadow:0 0 10px rgba(255,210,63,.5);
+}
+.s-carta .ca-sch-tit{
+  display:flex; justify-content:space-between; align-items:baseline; gap:16px; margin:0 0 14px;
+  font:500 12px/1.3 var(--mono); letter-spacing:.24em; text-transform:uppercase; color:var(--anima);
+  clip-path:inset(0 calc((1 - var(--sc)) * 100%) 0 0);
+}
+.s-carta .ca-sch-tit em{font-style:normal; color:var(--mute); letter-spacing:.18em}
+.s-carta .ca-scheda ol{list-style:none; margin:0; padding:0}
+.s-carta .ca-scheda li{
+  position:relative; display:flex; align-items:baseline; gap:12px; padding:11px 0;
+  border-top:1px solid rgba(245,241,236,.07);
+  font:500 15px/1.35 var(--mono); letter-spacing:.02em; color:var(--ink);
+  opacity:min(1, calc(var(--r) * 5));
+}
+.s-carta .ca-scheda li:first-child{border-top-color:rgba(245,241,236,.12)}
+.s-carta .ca-v{flex:none; white-space:pre; min-height:1.35em}
+.s-carta .ca-fila{
+  flex:1; align-self:flex-end; height:1px; margin-bottom:.36em; min-width:12px;
+  background-image:radial-gradient(circle, rgba(207,198,188,.55) 1px, transparent 1.3px); background-size:7px 3px; background-position:left center;
+  transform-origin:left; transform:scaleX(var(--r)); height:3px;
+}
+.s-carta .ca-scheda li:last-child .ca-v{color:var(--anima)}
+
+/* FINE: «Prima la carta.» si stringe in posizione, «Poi l’oro.» sale in giallo */
+.s-carta .ca-fine{left:var(--pad); top:calc(51px + 10svh); width:min(46vw, 820px)}
+.s-carta .ca-f1,
+.s-carta .ca-f2{font:400 clamp(48px,6.4vw,116px)/.92 var(--display); text-transform:uppercase; margin:0}
+.s-carta .ca-f1{
+  color:var(--ink);
+  opacity:min(1, calc(var(--fi) * 2.5));
+  letter-spacing:calc((1 - min(1, var(--fi) * 1.6)) * .22em + .005em);
+}
+.s-carta .ca-f2{
+  color:var(--anima);
+  clip-path:inset(calc((1 - clamp(0, calc(var(--fi) * 2.2 - .9), 1)) * 100%) -.3em 0 -.3em);
+  transform:translate3d(0, calc((1 - clamp(0, calc(var(--fi) * 2.2 - .9), 1)) * .35em), 0);
+}
+.s-carta .ca-f3{
+  margin-top:20px; max-width:34ch; font:400 clamp(17px,1.45vw,20px)/1.5 var(--body); color:var(--ink2);
+  opacity:clamp(0, calc(var(--fi) * 3 - 2), 1);
+}
+
+/* invito al tocco: solo telefono */
+.s-carta .ca-tocca{display:none}
+
+/* telefono: pietra in alto, testi e scheda sotto */
+@media (max-width:819px){
+  .s-carta{height:290vh}
+  .s-carta .ca-intro{top:auto; bottom:calc(6svh + env(safe-area-inset-bottom,0px)); right:var(--pad); width:auto}
+  .s-carta .ca-tit{font-size:min(11.5vw,52px)}
+  .s-carta .ca-lead{font-size:16px}
+  .s-carta .ca-scheda{
+    left:var(--pad); right:var(--pad); width:auto; top:calc(51px + 47svh); padding:16px 16px 10px;
+    opacity:calc(min(1, var(--sc) * 3) * (1 - var(--ri)));
+  }
+  .s-carta .ca-sch-tit{font-size:11px; letter-spacing:.16em; margin-bottom:8px}
+  .s-carta .ca-scheda li{font-size:15px; padding:9px 0; gap:8px}
+  .s-carta .ca-lab{font-size:11px; letter-spacing:.16em}
+  .s-carta .ca-scena{touch-action:pan-y}
+  .s-carta .ca-tocca{
+    display:block; position:absolute; z-index:2; left:0; right:0; margin:0; text-align:center; pointer-events:none;
+    font:500 11px/1 var(--mono); letter-spacing:.22em; text-indent:.22em; text-transform:uppercase; color:var(--mute);
+    opacity:var(--tc); transition:opacity .5s var(--ease)
+  }
+  .s-carta .ca-tocca::before{content:"· "; color:var(--anima)}
+  .s-carta.ca-usato .ca-tocca{opacity:0}
+  .s-carta .ca-zoom i{width:80px}
+  .s-carta .ca-fine{top:auto; bottom:calc(8svh + env(safe-area-inset-bottom,0px)); right:var(--pad); width:auto}
+  .s-carta .ca-f1,
+  .s-carta .ca-f2{font-size:min(14vw,64px)}
+  .s-carta .ca-f3{font-size:16px; margin-top:12px}
+}
+
+/* meno movimento: la pietra ferma con l'incisione, la scheda compilata, le frasi sotto */
+.s-carta.ca-fermo{height:auto}
+.s-carta.ca-fermo .ca-scena{position:relative; height:76svh}
+.s-carta.ca-fermo .ca-scheda{opacity:1}
+.s-carta.ca-fermo .ca-scheda::before{transform:none}
+.s-carta.ca-fermo .ca-sch-tit{clip-path:none}
+.s-carta .ca-statico{padding-bottom:0}
+.s-carta .ca-statico-fine{padding-top:24px; padding-bottom:clamp(64px,10vw,120px)}
+.s-carta .ca-statico .ca-f1{font-size:clamp(40px,5vw,80px); opacity:1; letter-spacing:.005em}
+.s-carta .ca-statico .ca-f2{font:inherit; clip-path:none; transform:none}
+.s-carta .ca-statico .ca-f3{opacity:1}
+@media (max-width:819px){
+  .s-carta.ca-fermo .ca-scena{height:auto; min-height:100svh}
+  .s-carta.ca-fermo .ca-scheda{top:calc(51px + 46svh)}
+}
