@@ -3,7 +3,7 @@ import { useAvanza, tratto, dolce, lim, fermo, tocco } from '../roccia'
 import StarBorder from '../reactbits/StarBorder'
 import './uno.css'
 
-/* Uno · «Su richiesta». Il King non fa serie: un pezzo, per una persona.
+/* Uno · «Su richiesta». Il nuovo King non fa serie: un pezzo, per una persona.
    Scena ferma. In alto una sola riga di parole giganti (CHIEDI · TROVA · DISEGNA · CONSEGNA) che scorre di lato:
    ogni parola è un suo livello composito mosso solo con transform; la parola al centro si accende cambiando
    l'opacità di una copia piena già pronta (niente contorni o ombre animati). Sotto, la sua frase entra a modo suo.
@@ -17,7 +17,7 @@ import './uno.css'
 
 const PASSI = [
   { p: 'Chiedi', f: 'Tu dici che cosa vuoi.' },
-  { p: 'Trova', f: 'Il King trova la pietra.' },
+  { p: 'Trova', f: 'Il nuovo King trova la pietra.' },
   { p: 'Disegna', f: 'La forma nasce attorno a lei.' },
   { p: 'Consegna', f: 'Un pezzo. Il tuo.' },
 ] as const
@@ -861,7 +861,7 @@ export default function Uno() {
           <p className="s-uno__conta" aria-hidden="true"><span ref={conta}>01</span><i /> 04</p>
         </div>
 
-        <p ref={intro} className="s-uno__intro">Il King non fa serie. <span>Fa un pezzo, per una persona.</span></p>
+        <p ref={intro} className="s-uno__intro">Il nuovo King non fa serie. <span>Fa un pezzo, per una persona.</span></p>
 
         <div ref={riga} className="s-uno__riga" role="list" aria-label="Come nasce un pezzo">
           {PASSI.map((s, i) => (

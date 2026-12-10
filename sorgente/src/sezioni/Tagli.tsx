@@ -566,7 +566,7 @@ export default function Tagli() {
     <>
       <p className="eyebrow">Tagli</p>
       <h2 id="tagli-titolo" className="h2">Ogni taglio.<br /><span className="tg-oro">Dal più classico al più nuovo.</span></h2>
-      <p className="lead">La pietra giusta per la forma giusta. Il King sceglie il taglio pensando al pezzo che diventerà.</p>
+      <p className="lead">La pietra giusta per la forma giusta. Il nuovo King sceglie il taglio pensando al pezzo che diventerà.</p>
     </>
   )
 

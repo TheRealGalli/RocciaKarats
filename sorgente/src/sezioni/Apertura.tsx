@@ -684,7 +684,7 @@ export default function Apertura() {
           aria-label="Un diamante taglio brillante disegnato a linee che ruota piano; scorrendo si riempie di caratteri, cresce e diventa giallo; dietro, la parola Karats le passa da sinistra a destra" />
 
         <div className="ka-testo">
-          <span className="eyebrow ka-occh" ref={occh}>RocciaKarats.com · gioielli del King</span>
+          <span className="eyebrow ka-occh" ref={occh}>RocciaKarats.com · gioielli del nuovo King</span>
           <p className="ka-riga">{RIGHE.map((r, i) => <span key={i} className="ka-rl" ref={el => { righe.current[i] = el }}>{r} </span>)}</p>
         </div>
 
