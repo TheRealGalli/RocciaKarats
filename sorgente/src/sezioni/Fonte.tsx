@@ -2,7 +2,7 @@ import { useEffect, useRef, type CSSProperties } from 'react'
 import { useAvanza, tratto, dolce, lim, fermo, tocco } from '../roccia'
 import './fonte.css'
 
-/* Alla fonte. Il nuovo King le pietre le trova dove nascono: nessun passaggio in mezzo.
+/* Alla fonte. Il King le pietre le trova dove nascono: nessun passaggio in mezzo.
    Scena ferma, tutta funzione dello scorrimento (reversibile, nessun ciclo di animazione).
    Una sola tela 2D, una griglia di caratteri fissa sullo schermo. Ogni pietra è un solido vero:
    la grezza è un ottaedro deformato (suddiviso e spinto in fuori, sempre più grande della tagliata),
@@ -611,7 +611,7 @@ export default function Fonte() {
         <div className="blocco fo-statico">
           <p className="eyebrow">Le pietre</p>
           <h2 id="fonte-titolo" className="h2">Alla fonte.</h2>
-          <p className="lead">Il nuovo King le trova dove nascono. Nessun passaggio in mezzo.</p>
+          <p className="lead">Il King le trova dove nascono. Nessun passaggio in mezzo.</p>
           <p className="lead">Soprattutto diamanti fancy. Anche smeraldi e spinelli. Ogni taglio, ogni misura.</p>
         </div>
       )}
@@ -633,7 +633,7 @@ export default function Fonte() {
             <header className="fo-intro" ref={intro}>
               <p className="eyebrow">Le pietre</p>
               <h2 id="fonte-titolo" className="h-display fo-titolo">Alla fonte.</h2>
-              <p className="lead fo-riga" style={{ '--i': 0 } as CSSProperties}>Il nuovo King le trova dove nascono.</p>
+              <p className="lead fo-riga" style={{ '--i': 0 } as CSSProperties}>Il King le trova dove nascono.</p>
               <p className="lead fo-riga fo-oro" style={{ '--i': 1 } as CSSProperties}>Nessun passaggio in mezzo.</p>
             </header>
             <div className="fo-vass">
