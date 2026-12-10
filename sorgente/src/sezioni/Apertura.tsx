@@ -130,6 +130,8 @@ export default function Apertura() {
     // si scrive una variabile solo quando cambia davvero (meno ricalcoli di stile)
     const nomi = ['--ap', '--f', '--col', '--tu', '--fr', '--c', '--tr'], k = cache.current, s = el.style
     for (let i = 0; i < v.length; i++) if (Math.abs(v[i] - k[i]) > 0.0005 || (v[i] !== k[i] && (v[i] === 0 || v[i] === 1))) { k[i] = v[i]; s.setProperty(nomi[i], v[i].toFixed(4)) }
+    // invito a scorrere spento (anche a sezione lontana, dove t resta a 1): la goccia infinita si ferma
+    if ((k[5] === 0) !== el.classList.contains('ka-quieto')) el.classList.toggle('ka-quieto')
     // la tela si ridisegna solo se la scena si è spostata di almeno un pixel (agli estremi sempre)
     if (Math.abs(t - S.tDis) * S.lung >= 1 || t <= 0 || t >= 1) S.chiedi()
   })

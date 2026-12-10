@@ -52,6 +52,7 @@
 .s-apertura .ka-trascina{display:none}
 .s-apertura .ka-scorri i{position:relative;width:1px;height:46px;overflow:hidden;background:var(--line2)}
 .s-apertura .ka-scorri i::after{content:"";position:absolute;left:0;top:0;width:1px;height:40%;background:var(--anima);animation:ka-goccia 1.8s cubic-bezier(.6,0,.3,1) infinite}
+.s-apertura.ka-quieto .ka-scorri i::after{animation-play-state:paused}   /* invisibile: non gira a vuoto */
 @keyframes ka-goccia{from{transform:translateY(-100%)}to{transform:translateY(260%)}}
 
 /* --- telefono: pietra in alto, scritta sotto (sulla tela), riga sotto la scritta */

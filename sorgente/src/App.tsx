@@ -12,7 +12,8 @@ import Uno from './sezioni/Uno'
 export default function App() {
   const [sceso, setSceso] = useState(false)
   useEffect(() => {
-    const leggi = () => setSceso(scrollY > 24)
+    let ora = false                                    // React si sveglia solo quando la barra cambia davvero
+    const leggi = () => { const s = scrollY > 24; if (s !== ora) { ora = s; setSceso(s) } }
     leggi(); addEventListener('scroll', leggi, { passive: true })
     return () => removeEventListener('scroll', leggi)
   }, [])
