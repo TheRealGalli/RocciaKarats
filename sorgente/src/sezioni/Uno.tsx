@@ -24,7 +24,6 @@ const PASSI = [
 const FINALE = [['Uno', 'solo.'], ['Non', 'si', 'ripete.']] as const
 const IG = 'https://www.instagram.com/therealgallo.recs/'
 const CONTA = ['01', '02', '03', '04']
-const stretto = matchMedia('(max-width: 820px)')
 
 const RAMPA = ' .·:-=+*#%@'
 const ORO = '#FFD23F', LUCE = '#FFF3CF'
@@ -797,7 +796,7 @@ export default function Uno() {
       }
       return m + oy0
     }
-    // --- tocco sullo scrigno (solo telefono): una piccola animazione, poi il ciclo si ferma
+    // --- tocco o clic sullo scrigno (telefono e computer): una piccola animazione, poi il ciclo si ferma
     let peso = 0, manoAng = 0, lampoMano = 0, tTap = 0, giroA = 0, aDa = 0, aA = 0, aT = 0, lT = 0, rT = 0, rilascio = false
     const vai = (ora: number) => {
       let ancora = false
@@ -808,16 +807,24 @@ export default function Uno() {
       giroA = ancora ? requestAnimationFrame(vai) : 0
     }
     const avvia = () => { if (!giroA) giroA = requestAnimationFrame(vai) }
-    const tocca = (e: MouseEvent) => {
-      if (!stretto.matches || !righe) return
-      if ((e.target as Element).closest('a, button')) return
+    // il punto (coordinate dello schermo) cade sullo scrigno?
+    const sopra = (e: MouseEvent) => {
+      if (!righe || (e.target as Element).closest('a, button')) return false
       const R = sc.getBoundingClientRect(), x = e.clientX - R.left - ox0, y = e.clientY - R.top - oy0
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9
       for (let i = 0; i < 32; i++) { const k = i < 16 ? IB + i : IL + i - 16; x0 = Math.min(x0, X[k]); x1 = Math.max(x1, X[k]); y0 = Math.min(y0, Y[k]); y1 = Math.max(y1, Y[k]) }
-      if (x < x0 - 16 || x > x1 + 16 || y < y0 - 16 || y > y1 + 16) return
+      return x >= x0 - 16 && x <= x1 + 16 && y >= y0 - 16 && y <= y1 + 16
+    }
+    // con il mouse: la manina sopra lo scrigno dice che si può aprire
+    let manina = false
+    const passa = (e: MouseEvent) => { const m = sopra(e); if (m !== manina) { manina = m; sc.style.cursor = m ? 'pointer' : '' } }
+    const tocca = (e: MouseEvent) => {
+      if (!sopra(e)) return
+      const R = sc.getBoundingClientRect()
       ref.current!.classList.add('s-uno--toccato')
       const ora = S[ANG]
-      aA = ora > 0.6 ? 0 : AMAX
+      // già aperto a mano (anche poco, se le scritte sopra lo limitano): si chiude; altrimenti conta l'angolo dato dallo scorrimento
+      aA = (peso > 0 && !rilascio ? aA > 0 : ora > 0.6) ? 0 : AMAX
       if (aA && S[ZOOM] < 0.001) {
         // aperto a mano, il coperchio non sale sulle scritte visibili sopra (la riga, o la frase finale e il tasto)
         let tetto = -1e9
@@ -832,6 +839,7 @@ export default function Uno() {
       avvia()
     }
     sc.addEventListener('click', tocca)
+    if (!tocco) sc.addEventListener('mousemove', passa, { passive: true })
 
     passo.current = (t: number) => {
       tt = t
@@ -846,7 +854,7 @@ export default function Uno() {
     const ro = new ResizeObserver(misura); ro.observe(sc)
     document.fonts?.ready.then(misura)
     misura()
-    return () => { ro.disconnect(); sc.removeEventListener('click', tocca); cancelAnimationFrame(giroA); passo.current = () => {} }
+    return () => { ro.disconnect(); sc.removeEventListener('click', tocca); sc.removeEventListener('mousemove', passa); cancelAnimationFrame(giroA); passo.current = () => {} }
   }, [])
 
   return (
