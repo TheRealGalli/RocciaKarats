@@ -191,6 +191,7 @@ export default function Uno() {
 
     let Ws = 0, Hs = 0, dpr = 1, col = 0, righe = 0, cw = 6, ch = 11, font = '', telefono = false
     let ox0 = 0, oy0 = 0, tw = 0, thh = 0, scala0 = 100
+    let peso = 0, manoAng = 0, manoGiu = 0, manoK = 1, manoFondo = 0, manoApre = 1   // scrigno aperto a mano (vedi «tocco o clic»)
     let fd = 1, fCol = 0, fRig = 0, fW = 10, fH = 14, fFont = '', fRnd = new Float32Array(0)
     let s1: string[] = [], s2: string[] = [], s3: string[] = []
     // fondo: righe preparate una volta, ridisegnato solo quando cambia davvero (la polvere ferma non costa nulla)
@@ -460,17 +461,20 @@ export default function Uno() {
       const scala = scala0 * (piccolo ? 1 + 0.22 * sp : 1 - 0.06 * sp)
       const sx = Ws / 2 - ox0, sy = (fermo ? Hs - Math.min(Math.max(300, innerHeight * 0.48), 520) * 0.5     // meno movimento: al centro del margine basso
         : Hs * (0.7 + (piccolo ? 0.025 : telefono ? 0.05 : 0.03) * sp)) - oy0
+      // aperto a mano su computer: lo scrigno scende e si stringe quanto serve perché il coperchio si alzi tutto sotto il tasto
+      const fm = manoGiu || manoK < 1 ? peso * lim(manoAng / manoApre) : 0, km = 1 - (1 - manoK) * dolce(fm)
+      const syM = sy + manoGiu * dolce(fm) + manoFondo * (1 - km), scalaM = scala * km
       camC = Math.cos(yaw); camS = Math.sin(yaw); camP = Math.cos(p); camQ = Math.sin(p); camX = sx; camY = sy; camK = scala
-      proietta(0, NV, camC, camS, camP, camQ, sx, sy, scala)
+      proietta(0, NV, camC, camS, camP, camQ, sx, syM, scalaM)
       // zoom: si ingrandisce attorno al centro dell'anello, che va verso il centro basso dello schermo
       let Z = 1
       if (zoom > 0.001) {
-        const zk = Math.max(1, Math.min((telefono ? 0.46 : 0.53) * Hs, 1.6 * Ws) / (0.86 * scala))
+        const zk = Math.max(1, Math.min((telefono ? 0.46 : 0.53) * Hs, 1.6 * Ws) / (0.86 * scalaM))
         Z = 1 + zoom * (zk - 1)
         const px = X[IFU], py = Y[IFU], fX = px + (Ws / 2 - px) * zoom, fY = py + (Hs * (telefono ? 0.62 : 0.7) - py) * zoom
         for (let i = 0; i < NV; i++) { X[i] = fX + (X[i] - px) * Z; Y[i] = fY + (Y[i] - py) * Z }
       }
-      const scalaV = scala * Z, fioco = 1 - 0.55 * zoom          // nello zoom lo scrigno resta in penombra, l'anello no
+      const scalaV = scalaM * Z, fioco = 1 - 0.55 * zoom          // nello zoom lo scrigno resta in penombra, l'anello no
       if (piccolo) {                                              // l'invito «Tocca» segue il fondo dello scrigno
         let mx = 0, my = -1e9
         for (let i = 0; i < 4; i++) { mx += X[IB + i]; my = Math.max(my, Y[IB + i]) }
@@ -797,7 +801,7 @@ export default function Uno() {
       return m + oy0
     }
     // --- tocco o clic sullo scrigno (telefono e computer): una piccola animazione, poi il ciclo si ferma
-    let peso = 0, manoAng = 0, lampoMano = 0, tTap = 0, giroA = 0, aDa = 0, aA = 0, aT = 0, lT = 0, rT = 0, rilascio = false
+    let lampoMano = 0, tTap = 0, giroA = 0, aDa = 0, aA = 0, aT = 0, lT = 0, rT = 0, rilascio = false
     const vai = (ora: number) => {
       let ancora = false
       if (aT) { const k = lim((ora - aT) / 650); manoAng = aDa + (aA - aDa) * dolce(k); if (k < 1) ancora = true; else { aT = 0; if (aA === 0) lT = ora } }
@@ -833,7 +837,22 @@ export default function Uno() {
           // il tasto sta sotto la frase: si tiene conto del suo posto anche prima che compaia (può comparire scorrendo)
           tetto = Math.max(tetto, invito.current!.getBoundingClientRect().bottom - R.top + 10)
         }
-        while (aA > 0.4 && altoCoperchio(aA) < tetto) aA -= 0.04
+        let giu = 0, k = 1, fondoY = 0
+        if (Ws >= 820 && !(peso > 0 && (manoGiu || manoK < 1))) {
+          // computer: prima scende (fin dove c'è posto sotto), poi si stringe tenendo fermo il fondo; solo alla fine si apre meno
+          for (let i = 0; i < 16; i++) fondoY = Math.max(fondoY, Y[IB + i])
+          fondoY += oy0
+          const cima = altoCoperchio(AMAX), manca = tetto + 14 - cima
+          if (manca > 0) {
+            giu = Math.min(manca, Math.max(0, Hs - 24 - fondoY))
+            const resto = manca - giu
+            if (resto > 0) k = Math.max(0.72, 1 - resto / (fondoY - cima))
+          }
+          manoGiu = giu; manoK = k; manoFondo = fondoY - oy0 - camY
+        } else if (Ws >= 820) { giu = manoGiu; k = manoK; fondoY = camY + manoFondo + oy0 }
+        const cimaA = (a: number) => { const c = altoCoperchio(a); return giu || k < 1 ? fondoY + giu - k * (fondoY - c) : c }
+        while (aA > 0.4 && cimaA(aA) < tetto) aA -= 0.04
+        manoApre = aA
       }
       aDa = ora; aT = performance.now(); manoAng = ora; peso = 1; rilascio = false; lT = 0; lampoMano = 0; tTap = tt
       avvia()
